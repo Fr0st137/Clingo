@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { MessageSockets } from "./messaging/message-sockets";
 import { NestFactory } from "@nestjs/core";
 import { AppModule } from "./app.module";
 
@@ -27,6 +28,8 @@ async function bootstrap() {
     origin: webOrigins,
     credentials: true
   });
+  app.get(MessageSockets).attach(app.getHttpServer(), webOrigins);
+  app.enableShutdownHooks();
   await app.listen(process.env.PORT ? Number(process.env.PORT) : 4000);
 }
 

@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { DatePicker } from "./date-picker";
 import type { CalendarView } from "../lib/provider-jobs";
 import { ProviderCalendarOptions, type CalendarColors } from "./provider-calendar-options";
 
@@ -7,6 +8,8 @@ const asset = (name: string) => `/figma-assets/calendar/${name}`;
 export function ProviderCalendarToolbar({
   view,
   periodLabel,
+  date,
+  onDateChange,
   services,
   service,
   onViewChange,
@@ -22,6 +25,8 @@ export function ProviderCalendarToolbar({
 }: {
   view: CalendarView;
   periodLabel: string;
+  date: string;
+  onDateChange: (date: string) => void;
   services: string[];
   service: string;
   onViewChange: (view: CalendarView) => void;
@@ -73,7 +78,7 @@ export function ProviderCalendarToolbar({
       </nav>
       <div className="month-switcher">
         <button type="button" className="month-arrow is-previous" aria-label="Poprzedni okres" onClick={onPrevious}><img src={asset("angle.svg")} alt="" /></button>
-        <strong>{periodLabel}</strong>
+        <DatePicker value={date} label={<><span>{periodLabel}</span>{view === "day" && <span className="calendar-period-hours">8:00 - 20:00</span>}</>} onChange={onDateChange} triggerClassName="calendar-period-trigger" />
         <button type="button" className="month-arrow is-next" aria-label="Następny okres" onClick={onNext}><img src={asset("angle.svg")} alt="" /></button>
       </div>
       <div className="calendar-tools">

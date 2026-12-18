@@ -2,10 +2,13 @@
 
 import Script from "next/script";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { ProviderNameSearch } from "./provider-name-search";
+import type { SearchAddOns } from "../lib/search-add-ons";
 import type { MouseEvent } from "react";
 
-export type HomepageSearchOptions = { initialValues?: Record<string, string>; addOns?: Array<{ id: string; label: string }> };
+export type HomepageSearchOptions = { initialValues?: Record<string, string>; addOns?: Array<{ id: string; label: string }>; addOnsByService?: SearchAddOns; persistSearch?: boolean; requireServiceForAddons?: boolean };
 
 declare global {
   interface Window {
@@ -13,15 +16,20 @@ declare global {
   }
 }
 
-export function HomepageClient({ markup, images }: { markup: string; images: Record<string, string> }) {
+export function HomepageClient({ markup, images, addOnsByService }: { markup: string; images: Record<string, string>; addOnsByService: SearchAddOns }) {
   const root = useRef<HTMLDivElement>(null);
   const html = useMemo(() => ({ __html: markup }), [markup]);
   const cleanup = useRef<(() => void) | undefined>(undefined);
   const router = useRouter();
+  const [searchTargets, setSearchTargets] = useState<HTMLElement[]>([]);
   const initialize = useCallback(() => {
     cleanup.current?.();
-    if (root.current) cleanup.current = window.initializeClingoHomepage?.(root.current, href => router.push(href), images);
-  }, [router, images]);
+    if (root.current) cleanup.current = window.initializeClingoHomepage?.(root.current, href => router.push(href), images, { addOnsByService, persistSearch: true, requireServiceForAddons: true });
+  }, [router, images, addOnsByService]);
+
+  useEffect(() => {
+    setSearchTargets(Array.from(root.current?.querySelectorAll<HTMLElement>("[data-provider-search]") ?? []));
+  }, [markup]);
 
   useEffect(() => {
     initialize();
@@ -46,6 +54,7 @@ export function HomepageClient({ markup, images }: { markup: string; images: Rec
   return (
     <>
       <div data-clingo-homepage ref={root} onClick={followLink} dangerouslySetInnerHTML={html} />
+      {searchTargets.map((target, index) => createPortal(<ProviderNameSearch className={index ? "header-not-login__mobile-search" : "header-not-login__search"} inputId={index ? "header-search-mobile" : "header-search"} />, target))}
       <Script src="/clingo-homepage/main.js" strategy="afterInteractive" onReady={initialize} />
     </>
   );

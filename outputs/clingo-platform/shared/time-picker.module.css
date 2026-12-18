@@ -1,0 +1,18 @@
+.field { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 12px; width: 128px; max-width: 100%; height: 47px; padding: 0 10px; border: 1px solid #e5e7eb; border-radius: 10px; background: transparent; color: #2e3b4c; font: inherit; font-size: 14px; line-height: 1.2; }
+.field:hover, .field[data-open="true"] { background: #f7f8fa; }
+.field:has(input:disabled) { opacity: .5; }
+.field.field input { box-sizing: border-box; min-width: 0; width: 50px; border: 0; padding: 0; background: transparent; color: inherit; text-align: center; font: inherit; font-size: 14px; cursor: pointer; }
+.field.field input:disabled { width: 100%; cursor: default; }
+.field.field input:focus { outline: none; cursor: text; }
+.field:focus-within:not([data-open="true"]):has(input:focus-visible) { outline: 2px solid #0079de; outline-offset: 2px; }
+.field .toggle { display: grid; place-items: center; flex: 0 0 17px; width: 17px; height: 25px; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; }
+.clock { box-sizing: border-box; width: 14px; height: 14px; position: relative; border: 1.5px solid currentColor; border-radius: 50%; }
+.clock::after { content: ""; position: absolute; top: 2px; left: 5px; width: 3px; height: 4px; border: solid currentColor; border-width: 0 0 1px 1px; }
+.cross { position: relative; width: 12px; height: 12px; }
+.cross::before, .cross::after { content: ""; position: absolute; top: 5px; left: 1px; width: 10px; height: 1.5px; background: currentColor; transform: rotate(45deg); }
+.cross::after { transform: rotate(-45deg); }
+.list { box-sizing: border-box; position: fixed; z-index: 1100; overflow-y: auto; overscroll-behavior: contain; padding: 0 8px 0 4px; border: 1px solid #e5e7eb; border-radius: 10px; background: white; box-shadow: 0 4px 14px #0002; scrollbar-color: #7c8691 transparent; scrollbar-width: thin; color: #7c8691; font-size: 14px; }
+.option { box-sizing: border-box; position: relative; display: flex; align-items: center; gap: 15px; min-height: 37px; margin: 5px 0 10px; padding: 0 14px 0 19px; border-radius: 6px; cursor: pointer; }
+.option:hover, .option[aria-selected="true"] { background: #f4f6f9; color: #2e3b4c; }
+.option[data-active="true"]:not([aria-selected="true"]) { color: #2e3b4c; outline: 1px solid #dce5ee; outline-offset: -1px; }
+.check { width: 13px; height: 6px; border: solid #000; border-width: 0 0 1.5px 1.5px; transform: rotate(-45deg) translateY(-2px); }

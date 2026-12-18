@@ -1,4 +1,4 @@
-import { EmailVerificationService } from "./email-verification.service";
+import { EmailVerificationService, emailVerificationEnabled } from "./email-verification.service";
 import { BadRequestException, ConflictException, Inject, Injectable, UnauthorizedException } from "@nestjs/common";
 import Redis from "ioredis";
 import { REDIS_CLIENT } from "../redis/redis.module";
@@ -65,7 +65,8 @@ export class AuthService {
     try {
       return await this.users.manager.transaction(async manager => {
         const user = await manager.save(UserEntity, manager.create(UserEntity, { ...profile, email, passwordHash: hash, passwordSalt: salt, emailVerified: false, emailVerificationRequired: true }));
-        return this.verification.issue(manager, user);
+        if (emailVerificationEnabled()) return this.verification.issue(manager, user);
+        return { user: toProfile(user), token: await this.createSession(manager, email) };
       });
     } catch (error) {
       if ((error as { code?: string }).code === "23505") throw new ConflictException("Konto z tym adresem już istnieje.");
@@ -85,7 +86,7 @@ export class AuthService {
         throw new UnauthorizedException("Nieprawidłowy adres e-mail lub hasło.");
       }
       if (!await verifyPassword(password, user.passwordHash, user.passwordSalt)) throw new UnauthorizedException("Nieprawidłowy adres e-mail lub hasło.");
-      if (user.emailVerificationRequired && !user.emailVerified) return this.verification.issue(manager, user);
+      if (emailVerificationEnabled() && user.emailVerificationRequired && !user.emailVerified) return this.verification.issue(manager, user);
       if (!user.passwordHash.startsWith("scrypt$")) {
         // Old accounts used trimmed passwords; preserve compatibility only during upgrade.
         const upgraded = await hashPassword(password.trim());
@@ -115,7 +116,8 @@ export class AuthService {
     const session = await manager.findOneBy(AuthSessionEntity, { tokenHash: this.tokenHash(authorization) });
     if (!session || session.expiresAt.getTime() <= Date.now()) throw new UnauthorizedException("Sesja wygasła. Zaloguj się ponownie.");
     const user = await manager.findOneBy(UserEntity, { email: session.email });
-    if (!user || user.emailVerificationRequired && !user.emailVerified) throw new UnauthorizedException("Potwierdź adres e-mail przed zalogowaniem.");
+    if (!user) throw new UnauthorizedException("Zaloguj się ponownie.");
+    if (emailVerificationEnabled() && user.emailVerificationRequired && !user.emailVerified) throw new UnauthorizedException("Potwierdź adres e-mail przed zalogowaniem.");
     return session.email;
   }
   async sessionUser(authorization?: string) {

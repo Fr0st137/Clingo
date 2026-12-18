@@ -60,7 +60,7 @@ export function CustomerOrderDetails({ order }: { order: OrderCardData }) {
               <p className="m-0 break-words text-[#7c8691]">{order.details}</p>
             </div>
           </div>
-          <Link href="/chat" aria-label="Otwórz wiadomości" className="grid h-[41px] w-[41px] shrink-0 place-items-center rounded-[16px] bg-gradient-to-b from-[#f0f2f4] to-[#e7eef4] hover:from-[#e7eef4]"><Icon name="chat.svg" size={21} /></Link>
+          <Link href={order.id ? `/chat?order=${encodeURIComponent(order.id)}&visit=${encodeURIComponent(order.bookingDetails?.sessions?.[0]?.id ?? "1")}` : "/chat"} aria-label="Otwórz wiadomości" className="grid h-[41px] w-[41px] shrink-0 place-items-center rounded-[16px] bg-gradient-to-b from-[#f0f2f4] to-[#e7eef4] hover:from-[#e7eef4]"><Icon name="chat.svg" size={21} /></Link>
         </div>
       </section>
 

@@ -1,9 +1,11 @@
 "use client";
+import { TimePicker } from "../../../shared/time-picker";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ProviderShell } from "./provider-shell";
 import { ProviderModal } from "./provider-modal";
 import { ProviderToggle } from "./provider-toggle";
+import { useUnsavedSettings } from "./provider-settings-state";
 import { SettingsField } from "./provider-settings-fields";
 import { ApiError, dayNames, dayMinutes, hoursLabel, initials, newEmployee, providerApi, services, weekMinutes, type Employee, type EmployeeDraft } from "../lib/provider-client";
 
@@ -35,11 +37,7 @@ function EmployeeForm({ mode }: { mode: "add" | "edit" }) {
     }).catch(error => { if (!controller.signal.aborted) setLoadError(error.message); }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [editing, attempt]);
-  useEffect(() => {
-    const warn = (event: BeforeUnloadEvent) => { if (dirty && !pending.current) { event.preventDefault(); event.returnValue = ""; } };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  useUnsavedSettings(dirty && !busy);
   const update = (change: Partial<EmployeeDraft>) => { setDraft(current => ({ ...current, ...change })); setDirty(true); };
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -60,7 +58,7 @@ function EmployeeForm({ mode }: { mode: "add" | "edit" }) {
   if (loading) return <div className="provider-state" role="status">Wczytywanie pracownika…</div>;
   if (loadError) return <div className="provider-state" role="alert"><p>{loadError}</p><button onClick={() => setAttempt(value => value + 1)}>Spróbuj ponownie</button><Link href="/employees">Wróć do listy</Link></div>;
   return <form className="employee-form-content employee-form-figma" onSubmit={save}>
-    <div className="employee-form-toolbar"><Link href="/employees" onClick={event => { if (dirty && !window.confirm("Opuścić formularz bez zapisywania zmian?")) event.preventDefault(); }} className="employee-back-button"><img src="/figma-assets/employees/add-design/back.svg" alt="" />Powrót</Link><div className="employee-form-actions">{editing && <button type="button" className="employee-delete-button" disabled={busy} onClick={() => setDeleting(true)}>Usuń pracownika</button>}<button className="employee-save-button" disabled={busy || conflict}>{busy ? "Zapisywanie…" : "Zapisz"}</button></div></div>
+    <div className="employee-form-toolbar"><Link href="/employees" className="employee-back-button"><img src="/figma-assets/employees/add-design/back.svg" alt="" />Powrót</Link><div className="employee-form-actions">{editing && <button type="button" className="employee-delete-button" disabled={busy} onClick={() => setDeleting(true)}>Usuń pracownika</button>}<button className="employee-save-button" disabled={busy || conflict}>{busy ? "Zapisywanie…" : "Zapisz"}</button></div></div>
     {error && <div className="provider-feedback is-error" role="alert">{error}{conflict && <button type="button" onClick={() => { if (window.confirm("Wczytać aktualne dane i odrzucić niezapisane zmiany?")) setAttempt(value => value + 1); }}>Wczytaj aktualne dane</button>}</div>}
     <h1 className="sr-only">{editing ? "Edytuj pracownika" : "Dodaj pracownika"}</h1>
     <fieldset className="employee-form-columns" disabled={busy}>
@@ -81,8 +79,8 @@ function EmployeeForm({ mode }: { mode: "add" | "edit" }) {
         </div>
       </section>
       <section className="employee-form-panel employee-schedule-form" aria-label="Ustaw grafik pracownika" data-figma-node="4066:5769">
-        <div className="employee-form-heading"><h2>Ustaw grafik pracownika</h2><p>Stałe dni i godziny pracy. Grafik nie zmienia jeszcze dostępności rezerwacji klientów.</p></div>
-        <div className="employee-configure-workdays">{draft.schedule.map(day => <div className={`employee-workday${day.enabled ? "" : " is-disabled"}`} key={day.day}><div className="employee-workday-name"><ProviderToggle label={`Dzień pracy — ${dayNames[day.day]}`} checked={day.enabled} onChange={enabled => update({ schedule: draft.schedule.map(item => item.day === day.day ? { ...item, enabled } : item) })} /><span>{dayNames[day.day]}</span></div><div className="employee-work-times"><label className="employee-time-field" onClick={event => { if (event.target instanceof HTMLImageElement) { const input = event.currentTarget.querySelector("input"); if (input && !input.disabled) input.showPicker?.(); } }}><input type="time" step={60} aria-label={`Początek pracy — ${dayNames[day.day]}`} value={day.start} disabled={!day.enabled || busy} required onChange={event => update({ schedule: draft.schedule.map(item => item.day === day.day ? { ...item, start: event.target.value } : item) })} /><img src={`/figma-assets/employees/add-design/time-chevron${day.enabled ? "" : "-disabled"}.svg`} alt="" /></label><span className="employee-time-separator" aria-hidden="true" /><label className="employee-time-field" onClick={event => { if (event.target instanceof HTMLImageElement) { const input = event.currentTarget.querySelector("input"); if (input && !input.disabled) input.showPicker?.(); } }}><input type="time" step={60} aria-label={`Koniec pracy — ${dayNames[day.day]}`} value={day.end} disabled={!day.enabled || busy} required onChange={event => update({ schedule: draft.schedule.map(item => item.day === day.day ? { ...item, end: event.target.value } : item) })} /><img src={`/figma-assets/employees/add-design/time-chevron${day.enabled ? "" : "-disabled"}.svg`} alt="" /></label></div><span className="employee-workday-total"><span>{hoursLabel(dayMinutes(day))}</span></span></div>)}<p className="weekly-hours">Łączna ilość godzin w tygodniu: <strong>{hoursLabel(weekMinutes(draft))}</strong></p></div>
+        <div className="employee-form-heading"><h2>Ustaw grafik pracownika</h2><p>Stałe dni i godziny pracy. Grafik określa, kiedy pracownik jest dostępny do rezerwacji.</p></div>
+        <div className="employee-configure-workdays">{draft.schedule.map(day => <div className={`employee-workday${day.enabled ? "" : " is-disabled"}`} key={day.day}><div className="employee-workday-name"><ProviderToggle label={`Dzień pracy — ${dayNames[day.day]}`} checked={day.enabled} onChange={enabled => update({ schedule: draft.schedule.map(item => item.day === day.day ? { ...item, enabled } : item) })} /><span>{dayNames[day.day]}</span></div><div className="employee-work-times"><TimePicker label={`Początek pracy — ${dayNames[day.day]}`} value={day.start} disabled={!day.enabled || busy} required onChange={value => update({ schedule: draft.schedule.map(item => item.day === day.day ? { ...item, start: value } : item) })} /><span className="employee-time-separator" aria-hidden="true" /><TimePicker label={`Koniec pracy — ${dayNames[day.day]}`} value={day.end} disabled={!day.enabled || busy} required onChange={value => update({ schedule: draft.schedule.map(item => item.day === day.day ? { ...item, end: value } : item) })} /></div><span className="employee-workday-total"><span>{hoursLabel(dayMinutes(day))}</span></span></div>)}<p className="weekly-hours">Łączna ilość godzin w tygodniu: <strong>{hoursLabel(weekMinutes(draft))}</strong></p></div>
       </section>
     </fieldset>
     {deleting && <ProviderModal titleId="delete-employee-title" onClose={() => { if (!busy) setDeleting(false); }}><h2 id="delete-employee-title">Usuń pracownika</h2><p>Usunąć dane i stały grafik pracownika {employee?.name}? Tej operacji nie można cofnąć.</p><div className="employee-form-actions"><button type="button" disabled={busy} onClick={() => setDeleting(false)}>Anuluj</button><button type="button" disabled={busy} className="employee-delete-button" onClick={remove}>{busy ? "Usuwanie…" : "Usuń pracownika"}</button></div></ProviderModal>}

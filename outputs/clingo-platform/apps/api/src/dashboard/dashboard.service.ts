@@ -12,8 +12,6 @@ import { ChatContactEntity } from "./chat-contact.entity";
 import { ChatMessageEntity } from "./chat-message.entity";
 import {
   BoardPayload,
-  ChatContact,
-  ChatMessage,
   DashboardOrder,
   DashboardPayload,
   ExternalConnection,
@@ -361,18 +359,6 @@ export class DashboardService implements OnModuleInit {
     return favorites.filter((favorite) => profileIds.has(favorite.id)).map(toFavorite);
   }
 
-  async getChat(): Promise<{ contacts: ChatContact[]; messages: ChatMessage[] }> {
-    const [contacts, messages] = await Promise.all([
-      this.chatContactsRepository.find({ order: { orderIndex: "ASC" } }),
-      this.chatMessagesRepository.find({ order: { orderIndex: "ASC" } })
-    ]);
-
-    return {
-      contacts: contacts.map(({ id, name, preview, timeAgo }) => ({ id, name, preview, timeAgo })),
-      messages: messages.map(({ id, side, text }) => ({ id, side, text }))
-    };
-  }
-
   async getOpinions(): Promise<OpinionsPayload> {
     const reviews = await this.reviewsRepository.find({
       order: { orderIndex: "ASC" },
@@ -456,11 +442,16 @@ export class DashboardService implements OnModuleInit {
       this.providerProfilesRepository.find({ where: { published: true }, select: ["id", "accountId", "bookingSettings", "addOns", "service", "metrics", "areaPricing", "pricing", "frequencies", "tags"] })
     ]);
     const profilesById = new Map((await Promise.all(providerProfiles.map(profile => withRosterHours(this.providerProfilesRepository.manager, profile)))).map((profile) => [profile.id, profile]));
+    const specialistIds = new Set(listings.flatMap(listing => {
+      const profile = profilesById.get(listing.id);
+      return profile && profile.staffingValid !== false ? [profile.accountId ?? profile.id] : [];
+    }));
 
     const ratings = await this.customer.ratingTotals(listings.map(listing => listing.id));
 
     return {
       searchFields: searchFields.map(({ id, label, value }) => ({ id, label, value })),
+      specialistCount: specialistIds.size,
       filters: filters.map(({ id, title, options }) => ({ id, title, options })),
       listings: listings.filter((listing) => profilesById.has(listing.id) && profilesById.get(listing.id)?.staffingValid !== false).map((listing) => ({
         service: profilesById.get(listing.id)?.service,

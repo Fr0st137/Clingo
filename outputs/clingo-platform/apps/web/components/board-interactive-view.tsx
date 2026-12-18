@@ -5,13 +5,14 @@ import { useEffect, useMemo, useState } from "react";
 import type { BoardPayload } from "../lib/api";
 import { numericArea } from "../lib/offer-request";
 import { quoteCatalogueListing } from "../lib/catalogue-quote";
-import { parsedAddOnQuantities } from "../lib/add-on-selection";
+import { normalizedAddOnId, parsedAddOnQuantities } from "../lib/add-on-selection";
 import { matchesCatalogueRequest } from "../../api/src/dashboard/catalogue-search";
 import { paginate, paginationSequence } from "../lib/pagination";
 import { BoardFilters, type BoardAddOnFilter, type BoardFilterState } from "./board-filters";
 import { BoardAddOnsOverlay } from "./board-addons-overlay";
 import { BoardListingCard, type BoardListingData, type ListingRequest } from "./board-listing-card";
 import { PublicSearchBar, type PublicSearchValues } from "./public-search-bar";
+import { searchAddOnsByService } from "../lib/search-add-ons";
 
 const initialFilters: BoardFilterState = {
   addOns: {},
@@ -56,7 +57,7 @@ function matchesFilters(listing: BoardListingData, filters: BoardFilterState) {
   }
 
   const selectedAddOns = Object.entries(filters.addOns).filter(([, selected]) => selected).map(([id]) => id);
-  if (selectedAddOns.some(id => !listing.addOns?.some(addOn => addOn.id === id))) {
+  if (selectedAddOns.some(id => !listing.addOns?.some(addOn => normalizedAddOnId(addOn.id) === normalizedAddOnId(id)))) {
     return false;
   }
 
@@ -116,6 +117,24 @@ export function BoardInteractiveView({
   initialPage?: number;
 }) {
   const router = useRouter();
+  useEffect(() => {
+    // The provider panel runs on another origin. Refresh server data on return
+    // rather than retaining a catalogue fetched before publication/withdrawal.
+    let frame = 0;
+    const refresh = () => {
+      if (document.visibilityState !== "visible") return;
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => { frame = 0; router.refresh(); });
+    };
+    refresh();
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [router]);
   const [sortMode, setSortMode] = useState("default");
   const [addOnsPanelOpen, setAddOnsPanelOpen] = useState(false);
   const [requestedPage, setRequestedPage] = useState(() => Math.max(1, Math.trunc(initialPage) || 1));
@@ -130,12 +149,14 @@ export function BoardInteractiveView({
     address: initialValues.location,
     addons: initialRequest.addons || ""
   }));
+  const addOnsByService = useMemo(() => searchAddOnsByService(board.listings), [board.listings]);
   const additionalServices = useMemo(() => {
     const services = new Map<string, BoardAddOnFilter>();
     board.listings.forEach(listing => listing.addOns?.forEach(addOn => {
-      if (!services.has(addOn.id)) {
-        services.set(addOn.id, {
-          id: addOn.id,
+      const id = normalizedAddOnId(addOn.id);
+      if (!services.has(id)) {
+        services.set(id, {
+          id,
           label: addOn.label.replace(/\s*\(\d+\s*szt\.?\)\s*$/i, "")
         });
       }
@@ -232,7 +253,7 @@ export function BoardInteractiveView({
 
   return (
     <section className="w-full pb-[116px]" data-node-id="5263:9055">
-      <PublicSearchBar markup={searchMarkup} addOns={additionalServices} initialValues={{ service: request.service || "", area: request.area || "", location: request.address || "", addons: request.addons || "" }} onSearch={submitSearch} />
+      <PublicSearchBar markup={searchMarkup} addOns={additionalServices} addOnsByService={addOnsByService} initialValues={{ service: request.service || "", area: request.area || "", location: request.address || "", addons: request.addons || "" }} onSearch={submitSearch} />
 
       <div className="mt-[20px] grid w-full min-w-0 grid-cols-1 gap-[20px] min-[1440px]:grid-cols-[345px_minmax(0,1fr)]" data-node-id="5263:9054">
         <BoardFilters

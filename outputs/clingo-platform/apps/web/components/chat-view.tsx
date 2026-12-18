@@ -1,7 +1,8 @@
 "use client";
 
+import { useMessaging } from "../../../shared/use-messaging";
 import { Search } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 
 const chatAssets = {
   addImage: "/figma-assets/chat-add-image.svg",
@@ -58,7 +59,7 @@ function MessageBubble({ index, message }: { index: number; message: ChatMessage
   const bubbleWidth = isMine ? width : width - 40;
 
   return (
-    <div className={`flex w-full flex-col overflow-hidden ${isMine ? "items-end" : "items-start"}`}>
+    <div data-message-seq={message.id} className={`flex w-full shrink-0 flex-col overflow-hidden ${isMine ? "items-end" : "items-start"}`}>
       <div className="flex items-start gap-[10px] overflow-hidden" style={{ width }}>
         {!isMine ? <Avatar /> : null}
         <div
@@ -78,14 +79,11 @@ function MessageBubble({ index, message }: { index: number; message: ChatMessage
   );
 }
 
-export function ChatView({ chat }: { chat: ChatPayload }) {
-  const [searchQuery, setSearchQuery] = useState("");
-  const activeContact = chat.contacts[0];
-  const filteredContacts = useMemo(
-    () => chat.contacts.filter((contact) => contact.name.toLowerCase().includes(searchQuery.toLowerCase())),
-    [chat.contacts, searchQuery]
-  );
-
+export function ChatView() {
+  const chat=useMessaging("customer");
+  const [searchQuery,setSearchQuery]=useState("");
+  const activeContact=chat.threads.find(t=>t.id===chat.id);
+  const filteredContacts=chat.threads.filter(t=>(t.name||"").toLowerCase().includes(searchQuery.toLowerCase()));
   return (
     <section className="grid w-full gap-[30px] md:w-[1090px] md:grid-cols-[715px_345px]">
       <div
@@ -97,15 +95,17 @@ export function ChatView({ chat }: { chat: ChatPayload }) {
           <Avatar size={40} />
           <div className="flex min-w-px flex-1 flex-col items-start overflow-hidden">
             <strong className="whitespace-nowrap text-[14px] font-semibold leading-[16px] text-[#2e3b4c]">
-              {activeContact?.name ?? "Chat"}
+              {activeContact?.name || "Czat"}
             </strong>
           </div>
         </header>
 
         <div className="flex min-h-px w-full flex-1 items-start overflow-hidden pr-px">
-          <div className="flex h-full min-w-px flex-1 flex-col justify-end gap-[10px] overflow-hidden px-[15px]">
+          <div ref={chat.viewport} onScroll={chat.scroll} className="flex h-full min-w-px flex-1 flex-col gap-[10px] overflow-y-auto px-[15px]">
+            {chat.error && <p role="alert">{chat.error}</p>}
+            {!chat.id && <p>Brak wybranej rozmowy.</p>}
             {chat.messages.map((message, index) => (
-              <MessageBubble index={index} key={message.id} message={message} />
+              <MessageBubble index={index} key={message.seq} message={{id:String(message.seq),side:message.mine?"mine":"theirs",text:message.body}} />
             ))}
           </div>
 
@@ -126,12 +126,12 @@ export function ChatView({ chat }: { chat: ChatPayload }) {
               <input
                 aria-label="Wiadomość"
                 className="w-full bg-transparent text-[14px] font-normal leading-normal text-[#7c8691] outline-none placeholder:text-[#7c8691]"
-                placeholder="Aa"
+                placeholder="Aa" maxLength={4000} disabled={!chat.id || chat.busy} value={chat.draft} onChange={e=>chat.setDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")void chat.send();}}
               />
               <img alt="" className="h-[16px] w-[16px] shrink-0" src={chatAssets.smile} />
             </span>
           </label>
-          <img alt="" className="h-[22px] w-[22px] shrink-0" src={chatAssets.send} />
+          <button aria-label="Wyślij" disabled={!chat.draft.trim() || chat.busy} onClick={chat.send}><img alt="" className="h-[22px] w-[22px]" src={chatAssets.send} /></button>
         </footer>
       </div>
 
@@ -146,23 +146,23 @@ export function ChatView({ chat }: { chat: ChatPayload }) {
           />
         </label>
 
-        <div className="relative space-y-[12px] pr-[31px]">
+        <div className="relative max-h-[660px] overflow-y-auto space-y-[12px] pr-[31px]">
           <div className="absolute right-[3px] top-0 h-[672px] w-[16px] rounded-[30px] bg-[#f9fafb] px-[4px] py-[3px]">
             <div className="mt-[3px] h-[164px] w-[8px] rounded-[15px] bg-[#7c8691]" />
           </div>
           {filteredContacts.map((contact, index) => (
-            <article
+            <button type="button" onClick={()=>chat.select(contact.id)} aria-pressed={chat.id===contact.id}
               className="flex h-[68px] w-[314px] items-center gap-[13px] rounded-[18px] border border-[#e5e7eb] bg-white px-[10px] shadow-[0px_2px_10px_0px_rgba(15,23,42,0.05)]"
               key={contact.id}
             >
               <ContactAvatar photo={index === 3} />
               <div className="min-w-0 flex-1">
-                <h3 className="truncate text-[14px] font-bold leading-[17px] text-[#2e3b4c]">{contact.name}</h3>
+                <h3 className="truncate text-[14px] font-bold leading-[17px] text-[#2e3b4c]">{contact.name}{contact.unread ? " •" : ""}</h3>
                 <p className="mt-[5px] truncate text-[12px] font-normal leading-[15px] text-[#7c8691]">
-                  {contact.preview} · {contact.timeAgo}
+                  {contact.preview} · {new Date(contact.updated_at).toLocaleDateString("pl-PL")}
                 </p>
               </div>
-            </article>
+            </button>
           ))}
         </div>
       </aside>

@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { offerPrice, type OfferAddOn } from "../lib/provider-offers";
 import type { AdditionalPosition, QuoteLine } from "../lib/provider-single-order";
 
@@ -13,14 +12,12 @@ export function SingleOrderExtras({ extras, quantities, onQuantity, positions, o
   extras: OfferAddOn[]; quantities: Record<string, number>; onQuantity: (id: string, count: number) => void;
   positions: AdditionalPosition[]; onPositions: (rows: AdditionalPosition[]) => void;
   idPrefix?: string;
-  onOpenPicker?: () => void;
+  onOpenPicker: () => void;
 }) {
-  const [picker, setPicker] = useState(false);
   const selected = extras.filter(row => quantities[row.id] > 0);
   const update = (id: string, key: "title" | "quantity" | "price", value: string) => onPositions(positions.map(row => row.id === id ? { ...row, [key]: value } : row));
   return <div className="single-continuation" role="tabpanel" id={`${idPrefix}-extras`} aria-labelledby={`${idPrefix}-extras-tab`}>
-    <div className="single-extras-services"><button type="button" className="single-step-add" aria-haspopup={onOpenPicker ? "dialog" : undefined} aria-expanded={picker} onClick={onOpenPicker ?? (() => setPicker(value => !value))}>Dodaj<img src={asset("add.svg")} alt="" /></button>
-      {picker && <div className="single-extras-picker">{extras.length ? extras.map(row => <label key={row.id}><span>{row.title}<small>{offerPrice(row.priceMinor)} / {row.billingUnit === "halfHour" ? "30 min" : "szt."}</small></span><input type="number" aria-label={`Ilość: ${row.title}`} min={0} max={100} step={1} value={quantities[row.id] ?? 0} onChange={event => { const count = Number(event.target.value); if (Number.isInteger(count) && count >= 0 && count <= 100) onQuantity(row.id, count); }} /></label>) : <p>Wybrana usługa nie ma dodatków. Możesz wpisać własne pozycje poniżej.</p>}</div>}
+    <div className="single-extras-services"><button type="button" className="single-step-add" aria-haspopup="dialog" onClick={onOpenPicker}>Dodaj<img src={asset("add.svg")} alt="" /></button>
       {selected.length ? <div className="single-selected-extras">{selected.map(row => <div key={row.id}><span>{row.title} × {quantities[row.id]}</span><strong>{offerPrice(row.priceMinor * quantities[row.id])}</strong><button type="button" aria-label={`Usuń usługę: ${row.title}`} onClick={() => onQuantity(row.id, 0)}><img src={asset("trash.svg")} alt="" /></button></div>)}</div> : <div className="single-extras-empty"><img src={asset("empty-services.png")} width="100" height="85" alt="" /><span>Dodaj usługę</span></div>}
     </div>
     <div className="single-additional-positions"><h3>Wycena dodatkowych pozycji</h3>{positions.map((row, index) => <div className="single-position-row" key={row.id}><input aria-label={`Nazwa pozycji ${index + 1}`} placeholder="Usługi / m² / szt. / inne..." maxLength={180} value={row.title} onChange={event => update(row.id, "title", event.target.value)} /><input aria-label={`Ilość pozycji ${index + 1}`} placeholder="Ilość" type="number" min={1} max={1000} step={1} value={row.quantity} onChange={event => update(row.id, "quantity", event.target.value)} /><input aria-label={`Cena jednostkowa pozycji ${index + 1}`} placeholder="Cena" inputMode="decimal" maxLength={9} value={row.price} onChange={event => update(row.id, "price", event.target.value)} /><button type="button" aria-label={`Usuń pozycję ${index + 1}`} onClick={() => onPositions(positions.filter(item => item.id !== row.id))}><img src={asset("trash.svg")} alt="" /></button></div>)}

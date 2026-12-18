@@ -9,7 +9,7 @@ import { ProviderOfferMedia } from "./provider-offer-media";
 import { ProviderOfferDescription } from "./provider-offer-description";
 import { useSettingsResource, useUnsavedSettings } from "./provider-settings-state";
 import { ApiError, providerApi } from "../lib/provider-client";
-import { minorInput, offerCategories, offerPrice, priceMinor, type Offer, type OfferAddOn, type OfferAreaTier, type OfferConfiguration } from "../lib/provider-offers";
+import { minorInput, nonNegativePriceMinor, offerCategories, offerPrice, priceMinor, type Offer, type OfferAddOn, type OfferAreaTier, type OfferConfiguration } from "../lib/provider-offers";
 import type { StaffingSettings } from "../lib/provider-staffing";
 
 type ConfigDraft = Omit<OfferConfiguration, "ratePerSquareMeterMinor" | "travelRatePerKmMinor" | "durationPer100SquareMetersMinutes" | "addOns"> & {
@@ -86,12 +86,14 @@ function OfferConfigEditor({ offer, reload, update }: { offer: Offer; reload: ()
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [conflict, setConflict] = useState(false);
+  const [saveAttempt, setSaveAttempt] = useState(0);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [addOnOpen, setAddOnOpen] = useState(false);
   const [addOnTemplate, setAddOnTemplate] = useState("");
   const [standardsOpen, setStandardsOpen] = useState(false);
   const [newAddOn, setNewAddOn] = useState({ title: "", price: "", billingUnit: "piece" as "piece" | "halfHour" });
   const descriptionRef = useRef<HTMLTextAreaElement>(null);
+  const feedbackRef = useRef<HTMLDivElement>(null);
   const pending = useRef(false);
   const dirty = description !== original.description || JSON.stringify(draft) !== JSON.stringify(toDraft(original.configuration));
   useUnsavedSettings(dirty);
@@ -106,6 +108,9 @@ function OfferConfigEditor({ offer, reload, update }: { offer: Offer; reload: ()
     if (offer.revision === original.revision) return;
     setOriginal(offer); setDraft(toDraft(offer.configuration)); setDescription(offer.description); setConflict(false); setError(""); setMessage("");
   }, [offer, original.revision]);
+  useEffect(() => {
+    if (error) feedbackRef.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [error, saveAttempt]);
 
   function parseConfiguration(): OfferConfiguration | null {
     if (!staffing.data || staffing.error) { setError("Najpierw odśwież limit obsady działalności."); return null; }
@@ -113,7 +118,7 @@ function OfferConfigEditor({ offer, reload, update }: { offer: Offer; reload: ()
     const rate = priceMinor(draft.ratePerSquareMeter);
     const travel = /^(?:0|0[.,]0{1,2})$/.test(draft.travelRatePerKm.trim()) ? 0 : priceMinor(draft.travelRatePerKm);
     const duration = Number(draft.durationPer100SquareMeters);
-    const addOns = draft.addOns.map(addOn => ({ ...addOn, priceMinor: priceMinor(addOn.price) })).filter(addOn => addOn.priceMinor !== null);
+    const addOns = draft.addOns.map(addOn => ({ ...addOn, priceMinor: nonNegativePriceMinor(addOn.price) })).filter(addOn => addOn.priceMinor !== null);
     if (rate === null || travel === null) { setError("Podaj poprawne stawki w złotych, z maksymalnie dwoma miejscami po przecinku."); return null; }
     if (!Number.isInteger(duration) || duration < 15 || duration > 1440) { setError("Czas wykonania 100 m² musi wynosić od 15 do 1440 minut."); return null; }
     if (addOns.length !== draft.addOns.length) { setError("Każda usługa dodatkowa musi mieć poprawną cenę."); return null; }
@@ -139,6 +144,7 @@ function OfferConfigEditor({ offer, reload, update }: { offer: Offer; reload: ()
 
   async function save(status: Offer["status"]) {
     if (pending.current || mediaBusy || conflict) return;
+    setSaveAttempt(attempt => attempt + 1);
     setError(""); setMessage("");
     const configuration = parseConfiguration();
     if (!configuration) return;
@@ -174,7 +180,7 @@ function OfferConfigEditor({ offer, reload, update }: { offer: Offer; reload: ()
     if (draft.areaTiers.length >= 12) return;
     const next = draft.areaTiers.map(tier => ({ ...tier }));
     const last = next[next.length - 1];
-    if (last.maxSquareMeters === null) last.maxSquareMeters = last.minSquareMeters + 99;
+    if (last.maxSquareMeters === null || last.maxSquareMeters >= 10000) return;
     next.push({ minSquareMeters: last.maxSquareMeters + 1, maxSquareMeters: null, workers: last.workers });
     setConfig("areaTiers", next);
   }
@@ -195,7 +201,7 @@ function OfferConfigEditor({ offer, reload, update }: { offer: Offer; reload: ()
     requestAnimationFrame(() => { textarea.focus(); textarea.setSelectionRange(start + prefix.length, start + prefix.length + selection.length); });
   }
   function createAddOn() {
-    const cents = priceMinor(newAddOn.price);
+    const cents = nonNegativePriceMinor(newAddOn.price);
     if (!newAddOn.title.trim() || cents === null || draft.addOns.length >= 20) return;
     const id = addOnTemplate || `custom-${crypto.randomUUID()}`;
     setConfig("addOns", [...draft.addOns, { id, title: newAddOn.title.trim().slice(0, 100), price: minorInput(cents), billingUnit: newAddOn.billingUnit }]);
@@ -223,7 +229,7 @@ function OfferConfigEditor({ offer, reload, update }: { offer: Offer; reload: ()
           <label className="offer-area-control"><input aria-label={`Powierzchnia do — przedział ${index + 1}`} inputMode="numeric" value={tier.maxSquareMeters ?? "Bez limitu"} onChange={event => updateTier(index, { maxSquareMeters: index === draft.areaTiers.length - 1 && (!event.target.value || /bez limitu/i.test(event.target.value)) ? null : Number(event.target.value.replace(/\D/g, "")) })} /><span>m²</span></label><span>przypisz</span>
           <div className="offer-worker-stepper"><button type="button" aria-label={`Zmniejsz liczbę pracowników — przedział ${index + 1}`} disabled={tier.workers <= 1} onClick={() => updateTier(index, { workers: Math.max(1, tier.workers - 1) })}><img src={asset("minus.svg")} alt="" /></button><strong>{tier.workers}</strong><button type="button" aria-label={`Zwiększ liczbę pracowników — przedział ${index + 1}`} disabled={staffing.loading || !!staffing.error || tier.workers >= workerLimit} onClick={() => updateTier(index, { workers: Math.min(workerLimit, tier.workers + 1) })}><img src={asset("plus.svg")} alt="" /></button></div><span>Pracownika/ów</span></div>
           <button type="button" className="offer-tier-remove" aria-label={`Usuń przedział ${index + 1}`} disabled={draft.areaTiers.length === 1} onClick={() => removeTier(index)}><img src={asset("trash.svg")} alt="" /></button>
-        </div>)}<button type="button" className="offer-config-add" disabled={draft.areaTiers.length >= 12} onClick={addTier}><img src={asset("add-tier.svg")} alt="" />Dodaj przedział</button></div>
+        </div>)}<button type="button" className="offer-config-add" disabled={draft.areaTiers.length >= 12 || (draft.areaTiers.at(-1)?.maxSquareMeters ?? 10000) >= 10000} onClick={addTier}><img src={asset("add-tier.svg")} alt="" />Dodaj przedział</button></div>
         <p className="offer-config-info"><img src={asset("info-blue.svg")} alt="" />Przy obecnych ustawieniach obsługujesz zlecenia od {draft.areaTiers[0].minSquareMeters} m². {draft.areaTiers.at(-1)?.maxSquareMeters === null ? `Dla lokali powyżej ${draft.areaTiers.at(-1)!.minSquareMeters} m² system przypisze ${draft.areaTiers.at(-1)!.workers} pracowników.` : `Maksymalny obsługiwany metraż: ${draft.areaTiers.at(-1)?.maxSquareMeters} m².`}</p>
         <p className="offer-config-info" role="status">{staffing.loading ? "Sprawdzamy obsadę działalności…" : staffing.error || `Limit osób w każdym przedziale: ${workerLimit}${staffing.data?.mode === "solo" ? " — praca samodzielna" : ""}.`} <button type="button" onClick={staffing.reload}>Odśwież limit</button> <Link href="/settings">Ustawienia obsady</Link></p>
         <p className="offer-config-info is-warning"><img src={asset("warning.svg")} alt="" />Klienci szukający usług dla lokali poniżej {draft.areaTiers[0].minSquareMeters} m² nie zobaczą Twojego ogłoszenia.</p>
@@ -251,13 +257,13 @@ function OfferConfigEditor({ offer, reload, update }: { offer: Offer; reload: ()
         <div className="offer-description-editor"><textarea aria-label="Opis ogłoszenia" ref={descriptionRef} maxLength={2000} value={description} onChange={event => { setDescription(event.target.value); setMessage(""); }} placeholder="Opisz Siebie lub Twój zespół, styl pracy, obszar działania oraz to, co wyróżnia Cię na rynku..." /><div className="offer-description-toolbar" aria-label="Formatowanie opisu">{[{ label: "Pogrubienie", icon: "bold.svg", prefix: "**", suffix: "**" }, { label: "Kursywa", icon: "italic.svg", prefix: "_", suffix: "_" }, { label: "Podkreślenie", icon: "underline.svg", prefix: "<u>", suffix: "</u>" }, { label: "Przekreślenie", icon: "strike.svg", prefix: "~~", suffix: "~~" }, { label: "Wyróżnienie", icon: "paint.svg", prefix: "<mark>", suffix: "</mark>" }, { label: "Lista", icon: "list.svg", prefix: "- ", suffix: "" }, { label: "Emotikon", icon: "smile.svg", prefix: "🙂", suffix: "" }].map(item => <button type="button" key={item.label} aria-label={item.label} onClick={() => formatDescription(item.prefix, item.suffix)}><img src={asset(item.icon)} alt="" /></button>)}<small>{description.length}/2000</small></div></div>
         <ProviderOfferMedia value={draft.presentation} onChange={media => setConfig("presentation", media)} disabled={busy} onBusyChange={setMediaBusy} />
       </section>
-      <section className="offer-config-card offer-standards"><h2>Standardy</h2><label><input type="checkbox" checked={draft.standardsAccepted} onChange={event => setConfig("standardsAccepted", event.target.checked)} /><span className="offer-standards-check">{draft.standardsAccepted && <img src={asset("check.svg")} alt="" />}</span><span>Zaznacz, aby potwierdzić, że zapoznałeś(-aś) się ze <a href={`${process.env.NEXT_PUBLIC_CUSTOMER_URL ?? "http://localhost:3000"}/standardy-uslug`} target="_blank" rel="noopener noreferrer">Standardem sprzątania mieszkań i domów w Clingo</a> oraz zobowiązujesz się do jego przestrzegania podczas realizacji zleceń.</span></label></section>
-      {error && <div className="provider-feedback is-error offer-config-feedback" role="alert">{error}{conflict && <button type="button" className="settings-button" onClick={reload}>Wczytaj aktualne dane</button>}</div>}
+      <section className="offer-config-card offer-standards"><h2>Standardy</h2><label><input type="checkbox" checked={draft.standardsAccepted} onChange={event => setConfig("standardsAccepted", event.target.checked)} /><span className="offer-standards-check">{draft.standardsAccepted && <img src={asset("check.png")} alt="" />}</span><span>Zaznacz, aby potwierdzić, że zapoznałeś(-aś) się ze <a href={`${process.env.NEXT_PUBLIC_CUSTOMER_URL ?? "http://localhost:3000"}/standardy-uslug`} target="_blank" rel="noopener noreferrer">Standardem sprzątania mieszkań i domów w Clingo</a> oraz zobowiązujesz się do jego przestrzegania podczas realizacji zleceń.</span></label></section>
+      {error && <div ref={feedbackRef} className="provider-feedback is-error offer-config-feedback" role="alert">{error}{conflict && <button type="button" className="settings-button" onClick={reload}>Wczytaj aktualne dane</button>}</div>}
       <Toolbar {...toolbarProps} />
     </div>
 
     {previewOpen && <ProviderModal className="offer-preview-modal" titleId="offer-preview-title" onClose={() => setPreviewOpen(false)}><h2 id="offer-preview-title">Podgląd ogłoszenia</h2>{draft.presentation?.banner && <img className="offer-preview-banner" src={draft.presentation.banner} alt="Baner ogłoszenia" />}<div className="offer-preview-heading"><img src={asset("cleaning.png")} alt="" /><div><strong>{offer.title}</strong><span>{category?.detail}</span></div></div><p><ProviderOfferDescription text={description || "Brak opisu usługi."} /></p><dl><div><dt>Stawka</dt><dd>{previewPrice === null ? "Nieprawidłowa" : `${offerPrice(previewPrice)} / m²`}</dd></div><div><dt>Czas dla 100 m²</dt><dd>{draft.durationPer100SquareMeters} min</dd></div><div><dt>Dodatki</dt><dd>{draft.addOns.length}</dd></div></dl><div className="offer-preview-gallery">{draft.presentation?.gallery.map((src, index) => <img src={src} alt={`Realizacja ${index + 1}`} key={index} />)}</div>{original.publicProfileId && <a href={`${process.env.NEXT_PUBLIC_CUSTOMER_URL ?? "http://localhost:3000"}/profil-ogloszeniowy/${original.publicProfileId}`} target="_blank" rel="noopener noreferrer">Zobacz opublikowane ogłoszenie</a>}</ProviderModal>}
-    {addOnOpen && <ProviderModal className="offer-addon-modal" titleId="add-on-title" onClose={() => setAddOnOpen(false)}><h2 id="add-on-title">Dodaj usługę dodatkową</h2><label className="settings-live-field"><span>Wybierz usługę</span><select aria-label="Wybierz usługę dodatkową" value={addOnTemplate} onChange={event => { const id = event.target.value; setAddOnTemplate(id); const template = availableAddOns.find(row => row.id === id); setNewAddOn(template ? { title: template.title, price: minorInput(template.priceMinor), billingUnit: template.billingUnit } : { title: "", price: "", billingUnit: "piece" }); }}><option value="">Własna usługa</option>{availableAddOns.map(row => <option value={row.id} key={row.id}>{row.title}</option>)}</select></label><label className="settings-live-field"><span>Nazwa</span><input maxLength={100} value={newAddOn.title} onChange={(event: ChangeEvent<HTMLInputElement>) => setNewAddOn(previous => ({ ...previous, title: event.target.value }))} /></label><label className="settings-live-field"><span>Cena (zł)</span><input inputMode="decimal" value={newAddOn.price} onChange={(event: ChangeEvent<HTMLInputElement>) => setNewAddOn(previous => ({ ...previous, price: event.target.value }))} /></label><label className="settings-live-field"><span>Sposób rozliczania</span><select value={newAddOn.billingUnit} onChange={event => setNewAddOn(previous => ({ ...previous, billingUnit: event.target.value as "piece" | "halfHour" }))}><option value="piece">za sztukę</option><option value="halfHour">za 30 minut</option></select></label><div className="settings-live-actions"><button type="button" className="settings-button" onClick={() => setAddOnOpen(false)}>Anuluj</button><button type="button" className="employee-save-button" disabled={!newAddOn.title.trim() || priceMinor(newAddOn.price) === null} onClick={createAddOn}>Dodaj</button></div></ProviderModal>}
+    {addOnOpen && <ProviderModal className="offer-addon-modal" titleId="add-on-title" onClose={() => setAddOnOpen(false)}><h2 id="add-on-title">Dodaj usługę dodatkową</h2><label className="settings-live-field"><span>Wybierz usługę</span><select aria-label="Wybierz usługę dodatkową" value={addOnTemplate} onChange={event => { const id = event.target.value; setAddOnTemplate(id); const template = availableAddOns.find(row => row.id === id); setNewAddOn(template ? { title: template.title, price: minorInput(template.priceMinor), billingUnit: template.billingUnit } : { title: "", price: "", billingUnit: "piece" }); }}><option value="">Własna usługa</option>{availableAddOns.map(row => <option value={row.id} key={row.id}>{row.title}</option>)}</select></label><label className="settings-live-field"><span>Nazwa</span><input maxLength={100} value={newAddOn.title} onChange={(event: ChangeEvent<HTMLInputElement>) => setNewAddOn(previous => ({ ...previous, title: event.target.value }))} /></label><label className="settings-live-field"><span>Cena (zł)</span><input inputMode="decimal" value={newAddOn.price} onChange={(event: ChangeEvent<HTMLInputElement>) => setNewAddOn(previous => ({ ...previous, price: event.target.value }))} /></label><label className="settings-live-field"><span>Sposób rozliczania</span><select value={newAddOn.billingUnit} onChange={event => setNewAddOn(previous => ({ ...previous, billingUnit: event.target.value as "piece" | "halfHour" }))}><option value="piece">za sztukę</option><option value="halfHour">za 30 minut</option></select></label><div className="settings-live-actions"><button type="button" className="settings-button" onClick={() => setAddOnOpen(false)}>Anuluj</button><button type="button" className="employee-save-button" disabled={!newAddOn.title.trim() || nonNegativePriceMinor(newAddOn.price) === null} onClick={createAddOn}>Dodaj</button></div></ProviderModal>}
   </section>;
 }
 

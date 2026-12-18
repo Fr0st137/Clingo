@@ -1,3 +1,4 @@
+import { MessagingModule } from "./messaging/messaging.module";
 import { Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
 import { AuthModule } from "./auth/auth.module";
@@ -12,6 +13,7 @@ import { ProviderModule } from "./provider/provider.module";
     DatabaseModule,
     RedisModule,
     AuthModule,
+    MessagingModule,
     DashboardModule,
     ProviderModule
   ]

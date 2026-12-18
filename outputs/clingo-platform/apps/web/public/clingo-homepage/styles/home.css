@@ -451,7 +451,7 @@
   border-radius: 30px;
   background: #ffffff;
   box-shadow: 0 4px 14px 0 rgba(0, 0, 0, 0.04);
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   column-gap: 20px;
   opacity: 0;
   visibility: hidden;
@@ -753,7 +753,7 @@ body.addons-open .home-page__search-stage {
 }
 
 .home-page__hero-graphic--right {
-  right: -118px;
+  right: max(-118px, calc((1240px - 100vw) / 2));
   top: -66px;
   height: 237px;
   width: auto;
@@ -1373,4 +1373,9 @@ body.addons-open .home-page__search-stage {
   .home-page__addons-grid {
     grid-template-columns: 1fr;
   }
+}
+
+.home-page__search-field-menu:has([aria-invalid="true"]) {
+  outline: 2px solid #c93434;
+  border-radius: 30px;
 }

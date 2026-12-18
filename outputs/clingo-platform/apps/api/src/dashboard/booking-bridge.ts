@@ -59,7 +59,7 @@ export function bookingJobs(order: OrderEntity) {
     const [hour, minute] = localTime(session.startsAt).split(":").map(Number);
     const released=order.selectedOptions?.projectCompletion?.releasedSessionIds.includes(stored?.id??String(index+1))??false;
     return { id: `booking:${order.id}:${stored?.id ?? index + 1}`, source: "booking" as const, bookingId: order.id, isProject:order.mode==="Wielosesyjne", sessionId:stored?.id??String(index+1),
-      clientId: `customer:${order.userEmail ?? order.id}`, offerId: `profile:${order.providerId}`, employeeId: employees[0]?.id ?? null, employeeName: employees.map(row => row.name).join(", "), employees, employeeIds: employees.map(row => row.id), date: localDate(session.startsAt), startMinute: hour * 60 + minute,
+      clientId: order.selectedOptions?.providerClientId ?? `customer:${order.userEmail ?? order.id}`, offerId: `profile:${order.providerId}`, employeeId: employees[0]?.id ?? null, employeeName: employees.map(row => row.name).join(", "), employees, employeeIds: employees.map(row => row.id), date: localDate(session.startsAt), startMinute: hour * 60 + minute,
       durationMinutes: (session.endsAt.getTime() - session.startsAt.getTime()) / 60_000,
       priceMinor: stored?.priceMinor ?? base + (index < total % sessions.length ? 1 : 0), status: released?"cancelled" as const:bookingStatus(order.status), revision: order.revision,
       releasedByCompletion:released,projectCompletedAt:order.selectedOptions?.projectCompletion?.at,

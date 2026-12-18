@@ -11,7 +11,7 @@ export function quoteCatalogueListing(offer: BookingQuoteOffer, area = "", addon
     return calculateBookingQuote(offer, {
       pricingId,
       frequencyId: offer.frequencies?.find(row => row.id === "once")?.id ?? offer.frequencies?.[0]?.id,
-      addOns: [...parsedAddOnQuantities(addons)].map(([id, quantity]) => ({ id, quantity }))
+      addOns: [...parsedAddOnQuantities(addons, offer.addOns ?? [])].map(([id, quantity]) => ({ id, quantity }))
     });
   } catch (error) {
     if (error instanceof BookingQuoteError) return undefined;

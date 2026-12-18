@@ -45,6 +45,7 @@ export type SettingsPayload = {
 };
 
 export type BoardPayload = {
+  specialistCount?: number;
   searchFields: SearchFieldData[];
   filters: FilterGroupData[];
   listings: BoardListingData[];

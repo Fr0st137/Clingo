@@ -26,7 +26,7 @@ export type OrderCardData = {
     notes?: string;
     invoice?: { companyName: string; taxId: string; address: string } | null;
     completedAt?: string;
-    sessions?: Array<{ startsAt: string; endsAt: string; workers: number; releasedByCompletion?: boolean }>;
+    sessions?: Array<{ id?: string; startsAt: string; endsAt: string; workers: number; releasedByCompletion?: boolean }>;
   };
   summary?: {
     duration: string;

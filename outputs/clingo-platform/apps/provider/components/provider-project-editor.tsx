@@ -1,4 +1,5 @@
 "use client";
+import { TimePicker } from "../../../shared/time-picker";
 import "../app/project-editor.css";
 import {BookingPhotoGallery} from "../../web/components/booking-photo-gallery";
 import {accessMethodLabel} from "../../api/src/dashboard/booking-access";
@@ -32,8 +33,8 @@ export function ProjectSessionFields({row,index,project,all,disabled,onChange,on
     <div className="project-session-heading"><h3>Sesja {index+1}</h3><span>{row.state==="released"?"Zwolniona po zakończeniu projektu":row.state==="ongoing"?"W trakcie":row.state==="ended"?"Termin zakończony":"Zaplanowana"}</span><button type="button" disabled={disabled||row.state!=="future"||all.length<=1} onClick={onRemove}>Usuń sesję</button></div>
     <div className="project-session-times">
       <label>Dzień sesji<input type="date" required value={row.date} disabled={disabled||row.state!=="future"} onChange={event=>onChange({date:event.target.value})}/></label>
-      <label>Początek<input type="time" required step={60} value={timeLabel(row.startMinute)} disabled={disabled||row.state!=="future"} onChange={event=>onChange({startMinute:minutes(event.target.value)})}/></label>
-      <label>Koniec<input type="time" required step={60} value={timeLabel(row.endMinute===1440?0:row.endMinute)} disabled={disabled||row.state==="ended"} onChange={event=>onChange({endMinute:minutes(event.target.value)===0?1440:minutes(event.target.value)})}/>{row.endMinute===1440&&<small>Północ następnego dnia</small>}</label>
+      <div className="project-session-hour">Początek<TimePicker label={`Początek sesji ${index + 1}`} required value={timeLabel(row.startMinute)} disabled={disabled || row.state !== "future"} onChange={value => onChange({ startMinute: minutes(value) })} /></div>
+      <div className="project-session-hour">Koniec<TimePicker label={`Koniec sesji ${index + 1}`} required value={timeLabel(row.endMinute === 1440 ? 0 : row.endMinute)} disabled={disabled || row.state === "ended"} onChange={value => onChange({ endMinute: minutes(value) || 1440 })} />{row.endMinute === 1440 && <small>Północ następnego dnia</small>}</div>
       <p>{workLabel(Math.max(0,localDuration(row.date,row.startMinute,row.endMinute)))} × {row.employeeIds.length||row.workers} osób = <strong>{workLabel(Math.max(0,localDuration(row.date,row.startMinute,row.endMinute))*(row.employeeIds.length||row.workers))}</strong></p>
     </div>
     <h4>Pracownicy sesji</h4>

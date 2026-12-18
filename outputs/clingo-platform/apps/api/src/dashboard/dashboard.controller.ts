@@ -130,8 +130,10 @@ export class DashboardController {
   }
 
   @Get("chat")
-  getChat(): Promise<{ contacts: ChatContact[]; messages: ChatMessage[] }> {
-    return this.dashboardService.getChat();
+  async getChat(@Headers("authorization") authorization?: string): Promise<{ contacts: ChatContact[]; messages: ChatMessage[] }> {
+    await this.auth.sessionEmail(authorization);
+    // Legacy clients expect this shape until they switch to /messaging.
+    return { contacts: [], messages: [] };
   }
 
   @Get("reviews/opinions")

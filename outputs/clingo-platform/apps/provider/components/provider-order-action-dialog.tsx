@@ -1,5 +1,6 @@
 "use client";
 
+import { TimePicker } from "../../../shared/time-picker";
 import { useEffect, useState, type FormEvent } from "react";
 import { providerApi } from "../lib/provider-client";
 import { timeLabel, type Job } from "../lib/provider-jobs";
@@ -64,7 +65,11 @@ export function ProviderOrderActionDialog({ action, job, busy, error, conflict, 
           {booking && <label>Miesiąc<input type="month" value={month} min={warsawToday().slice(0,7)} disabled={busy || loading} onChange={event => { if (event.target.value) setMonth(event.target.value); }} /></label>}
           {loading ? <p role="status">Wczytywanie dostępnych terminów…</p> : loadError ? <div role="alert"><p>{loadError}</p><button type="button" onClick={() => setAttempt(value => value + 1)}>Spróbuj ponownie</button></div> : <>
             <label>Nowa data<input type="date" required value={date} min={warsawToday()} max={booking ? availability?.maxDate : "2099-12-31"} disabled={busy} onChange={event => { if (event.target.value) { setDate(event.target.value); setSlot(""); if (booking && event.target.value.slice(0,7) !== month) setMonth(event.target.value.slice(0,7)); } }} /></label>
-            {booking ? <label>Godzina<select required value={slot} disabled={busy || !slots.length} onChange={event => setSlot(event.target.value)}><option value="">{slots.length ? "Wybierz godzinę" : "Brak wolnych godzin w tym dniu"}</option>{slots.map(row => <option key={row.startsAt} value={row.startsAt}>{new Intl.DateTimeFormat("pl-PL", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Warsaw" }).format(new Date(row.startsAt))}</option>)}</select></label> : <label>Nowa godzina<input type="time" required value={time} disabled={busy} onChange={event => setTime(event.target.value)} /></label>}
+            {booking
+              ? <div>Godzina<TimePicker label="Godzina rezerwacji" value={slot} disabled={busy || !slots.length} onChange={setSlot}
+                  options={slots.map(row => ({ value: row.startsAt, label: new Intl.DateTimeFormat("pl-PL", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Warsaw" }).format(new Date(row.startsAt)) }))} />
+                  {!slots.length && <small>Brak wolnych godzin w tym dniu</small>}</div>
+              : <div>Nowa godzina<TimePicker label="Nowa godzina" required value={time} disabled={busy} onChange={setTime} /></div>}
           </>}
           <p>Czas trwania i cena zamówienia pozostaną bez zmian. Terminy według czasu polskiego.</p>
         </div> : <>

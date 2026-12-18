@@ -27,7 +27,7 @@ function setup(role='owner') {
   async save(entity,row){tables.get(entity).set(row.id,structuredClone(row));return structuredClone(row);}
  };
  let queue=Promise.resolve();
- const repository={find:options=>manager.find(ProviderJobEntity,options),findOneBy:where=>manager.findOneBy(ProviderJobEntity,where),manager:{transaction(fn){const result=queue.then(()=>fn(manager));queue=result.catch(()=>{});return result;}}};
+ const repository={find:options=>manager.find(ProviderJobEntity,options),findOneBy:where=>manager.findOneBy(ProviderJobEntity,where),manager:{...manager,transaction(fn){const result=queue.then(()=>fn(manager));queue=result.catch(()=>{});return result;}}};
  const service=new ProviderJobsService({async sessionUser(token){if(!token)throw new UnauthorizedException();return{id:token};}},{async findOneBy({userId}){return userId==='none'?null:{accountId:userId,role};}},repository,{async forAccount(){return [];}});
  const draft=()=>({clientId:ids.clientA,offerId:ids.offerA,employeeId:ids.employeeA,date:'2020-01-06',startMinute:540,durationMinutes:90,priceMinor:14990,notes:'',status:'scheduled'});
  return {service,ids,rows,clients,offers,employees,draft};

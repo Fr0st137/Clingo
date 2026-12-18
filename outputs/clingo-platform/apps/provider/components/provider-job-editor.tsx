@@ -1,4 +1,5 @@
 "use client";
+import { TimePicker } from "../../../shared/time-picker";
 import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
 import { ProviderModal } from "./provider-modal";
@@ -62,12 +63,12 @@ function ManualJobEditor({ job, date, clientId, onClose, onSaved, onReloaded }: 
         <label className="settings-live-field"><span>Usługa</span><select required value={draft.offerId} onChange={e=>{const offer=availableOffers.find(row=>row.id===e.target.value);setDraft(previous=>({...previous,offerId:e.target.value,...(offer?{price:(offer.priceMinor/100).toFixed(2).replace(".",","),duration:String(offer.durationMinutes)}:{})}));}}><option value="">Wybierz usługę</option>{availableOffers.map(offer=><option key={offer.id} value={offer.id}>{offer.title}{offer.status==="archived"?" (archiwum)":""}</option>)}</select></label>
         <label className="settings-live-field"><span>Pracownik</span><select value={draft.employeeId} onChange={e=>change("employeeId",e.target.value)}><option value="">Bez przypisania</option>{(employees.data??[]).map(employee=><option key={employee.id} value={employee.id}>{employee.name}</option>)}</select></label>
         <SettingsInput label="Data zlecenia" type="date" required min="2000-01-01" max="2099-12-31" value={draft.date} onChange={e=>change("date",e.target.value)}/>
-        <SettingsInput label="Godzina rozpoczęcia" type="time" required value={draft.time} onChange={e=>change("time",e.target.value)}/>
+        <div className="settings-live-field"><span>Godzina rozpoczęcia</span><TimePicker label="Godzina rozpoczęcia" required disabled={busy} value={draft.time} onChange={value => change("time", value)} /></div>
         <SettingsInput label="Czas trwania (minuty)" type="number" required min={15} max={1440} step={1} value={draft.duration} onChange={e=>change("duration",e.target.value)}/>
         <SettingsInput label="Kwota zlecenia (zł)" inputMode="decimal" required maxLength={9} value={draft.price} onChange={e=>change("price",e.target.value)}/>
         {original&&<label className="settings-live-field"><span>Status zlecenia</span><select value={draft.status} onChange={e=>change("status",e.target.value)}>{Object.entries(jobStatuses).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>}
         <label className="settings-live-field client-notes-field"><span>Notatki do zlecenia</span><textarea maxLength={2000} rows={4} value={draft.notes} onChange={e=>change("notes",e.target.value)}/></label>
-      </fieldset><p className="team-help">Sprawdzamy kolizje zleceń przypisanego pracownika. Grafik pracy, dojazd i nieobecności nie są jeszcze uwzględniane.</p>
+      </fieldset><p className="team-help">Przy przypisywaniu pracownika sprawdzamy jego grafik, nieobecności i kolizje zleceń.</p>
       {error&&<div className="provider-feedback is-error" role="alert">{error}{conflict&&<button type="button" className="settings-button" onClick={()=>setConfirm("reload")}>Wczytaj aktualne dane</button>}</div>}
       <div className="settings-live-actions"><button type="button" className="settings-button" disabled={busy} onClick={close}>Anuluj</button><button className="employee-save-button" disabled={busy||conflict||!dirty}>{busy?"Zapisywanie…":"Zapisz zlecenie"}</button></div>
     </form>}

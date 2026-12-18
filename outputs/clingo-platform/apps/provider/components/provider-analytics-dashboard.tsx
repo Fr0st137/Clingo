@@ -8,9 +8,9 @@ import { ProviderModal } from "./provider-modal";
 import { ProviderAnalyticsChart } from "./provider-analytics-chart";
 import { useSettingsResource } from "./provider-settings-state";
 import { initials, type Employee } from "../lib/provider-client";
-import { analyticsCsv, employeeKey, employeeLabel, money, numberLabel, percentageChange, rangeDays, type AnalyticsMetric } from "../lib/provider-analytics";
+import { analyticsCsv, jobEmployees, employeeLabel, money, numberLabel, percentageChange, rangeDays, type AnalyticsMetric } from "../lib/provider-analytics";
 import { dashboardAnalytics, isRescheduled, rate, type AnalyticsAbsence } from "../lib/provider-analytics-dashboard";
-import { jobStatuses, timeLabel, type Job } from "../lib/provider-jobs";
+import { jobDetailsHref, jobStatuses, timeLabel, type Job } from "../lib/provider-jobs";
 import { parseDay, shiftDate, warsawToday } from "../lib/provider-schedule";
 
 const asset = (name: string) => `/figma-assets/analytics/dashboard/${name}`;
@@ -41,7 +41,7 @@ function AnalyticsContent() {
   const jobs = resource.data ?? [];
   const report = useMemo(() => dashboardAnalytics(resource.data ?? [], { start, end, offer, employee }, team.data ?? [], absence.data ?? []), [resource.data, start, end, offer, employee, team.data, absence.data]);
   const offers = [...new Map(jobs.map(job => [job.offerId, job.serviceTitle])).entries()].sort((a, b) => a[1].localeCompare(b[1], "pl"));
-  const employees = [...new Map([...(team.data ?? []).map(row => [row.id, row.name] as const), ...jobs.map(job => [employeeKey(job), employeeLabel(job)] as const)]).entries()].sort((a, b) => a[1].localeCompare(b[1], "pl"));
+  const employees = [...new Map([...jobs.flatMap(job => jobEmployees(job).map(row => [row.id, row.name] as const)), ...(team.data ?? []).map(row => [row.id, row.name] as const)]).entries()].sort((a, b) => a[1].localeCompare(b[1], "pl"));
   const details = report?.current.filter(job => {
     const statusMatch = !detail?.status || (detail.status === "rescheduled" ? job.status === "scheduled" && isRescheduled(job) : detail.status === "scheduled" ? job.status === "scheduled" && !isRescheduled(job) : job.status === detail.status);
     const dayMatch = detail?.day === undefined || (parseDay(job.date).getUTCDay() + 6) % 7 === detail.day;
@@ -109,7 +109,7 @@ function AnalyticsContent() {
       <div className="analytics-report-footer"><span>Wartości dotyczą wykonanych zamówień, nie potwierdzonych płatności. Godziny wynikają z zapisanych czasów zamówień.</span><div><button type="button" onClick={reload}>Odśwież</button><button type="button" onClick={() => openDetails()}>Zamówienia w zestawieniu ({report.current.length})</button></div></div>
     </>}
   </div>
-  {detail && <ProviderModal className="analytics-details-modal" titleId="analytics-details-title" onClose={() => setDetail(null)}><div className="analytics-details-heading"><h2 id="analytics-details-title">Zamówienia w zestawieniu ({details.length})</h2><button type="button" className="settings-button" disabled={!details.length} onClick={download}>Pobierz CSV</button></div>{exportError && <p role="alert">{exportError}</p>}<div className="analytics-table-scroll"><table><thead><tr>{["Termin", "Usługa", "Pracownik", "Status", "Wartość"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead><tbody>{details.map(job => <tr key={job.id}><td><Link href={`/orders/${job.id}/edit`}>{job.date}<br />{timeLabel(job.startMinute)}</Link></td><td>{job.serviceTitle}</td><td>{employeeLabel(job)}</td><td>{jobStatuses[job.status]}</td><td>{money(job.priceMinor)}</td></tr>)}</tbody></table></div>{!details.length && <p>Brak zamówień w zestawieniu.</p>}</ProviderModal>}
+  {detail && <ProviderModal className="analytics-details-modal" titleId="analytics-details-title" onClose={() => setDetail(null)}><div className="analytics-details-heading"><h2 id="analytics-details-title">Zamówienia w zestawieniu ({details.length})</h2><button type="button" className="settings-button" disabled={!details.length} onClick={download}>Pobierz CSV</button></div>{exportError && <p role="alert">{exportError}</p>}<div className="analytics-table-scroll"><table><thead><tr>{["Termin", "Usługa", "Pracownik", "Status", "Wartość"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead><tbody>{details.map(job => <tr key={job.id}><td><Link href={jobDetailsHref(job)}>{job.date}<br />{timeLabel(job.startMinute)}</Link></td><td>{job.serviceTitle}</td><td>{employeeLabel(job)}</td><td>{jobStatuses[job.status]}</td><td>{money(job.priceMinor)}</td></tr>)}</tbody></table></div>{!details.length && <p>Brak zamówień w zestawieniu.</p>}</ProviderModal>}
   </section>;
 }
 export function ProviderAnalyticsDashboard() { return <ProviderShell active="Analizy i podsumowania" figmaNode="6771:12231" live><AnalyticsContent /></ProviderShell>; }

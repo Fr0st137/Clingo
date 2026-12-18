@@ -14,11 +14,20 @@ export function ProviderSession({ children }: { children: ReactNode }) {
   const setAccountName = useCallback((name: string) => setContext(current => current?.account && current.account.name !== name ? { ...current, account: { ...current.account, name } } : current), []);
   useEffect(() => {
     const controller = new AbortController();
+    const timeout = window.setTimeout(() => {
+      controller.abort();
+      setError("Serwer nie odpowiedział na czas. Spróbuj ponownie.");
+    }, 25000);
     setError("");
-    providerApi<ProviderContext>("me", "GET", undefined, controller.signal).then(setContext).catch(error => {
+    providerApi<ProviderContext>("me", "GET", undefined, controller.signal).then(data => {
+      if (!controller.signal.aborted) setContext(data);
+    }).catch(error => {
       if (!controller.signal.aborted) setError(error instanceof ApiError ? error.message : "Nie udało się wczytać konta.");
-    });
-    return () => controller.abort();
+    }).finally(() => window.clearTimeout(timeout));
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
   }, [attempt]);
   if (error) return <div className="provider-state" role="alert"><p>{error}</p><button onClick={() => setAttempt(value => value + 1)}>Spróbuj ponownie</button><Link href="/login">Przejdź do logowania</Link></div>;
   if (!context) return <div className="provider-state" role="status">Wczytywanie konta wykonawcy…</div>;

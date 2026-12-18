@@ -18,7 +18,18 @@ test('presentation rejects remote URLs, executable formats, excessive photos and
 test('image save decodes the file, rejects corrupt bytes and retains valid photographs', async () => {
   const existing = { id: 'offer', accountId: 'account', revision: 1, status: 'draft', configuration: defaultOfferConfiguration() };
   let updates;
-  const service = new ProviderOffersService({ sessionUser: async () => ({ id: 'owner' }) }, { findOneBy: async () => ({ accountId: 'account', role: 'owner' }) }, { findOneBy: async () => existing, update: async (_where, input) => { updates = input; return { affected: 1 }; } });
+  const manager = {
+    findOne: async (_entity, { where }) => where.id === 'account' ? { id: 'account', staffingMode: 'team' } : existing,
+    findOneBy: async () => null,
+    find: async () => ['a', 'b', 'c'].map(id => ({ id })),
+    create: (_entity, input) => input,
+    save: async (_entity, input) => { updates = input; return input; }
+  };
+  const service = new ProviderOffersService(
+    { sessionUser: async () => ({ id: 'owner' }) },
+    { findOneBy: async () => ({ accountId: 'account', role: 'owner' }) },
+    { findOneBy: async () => existing, manager: { transaction: callback => callback(manager) } }
+  );
   const payload = { title: 'Sprzątanie', category: 'homes', description: 'Opis', priceMinor: 10000, durationMinutes: 180, status: 'draft', revision: 1, configuration: { ...defaultOfferConfiguration(), presentation: { banner: 'data:image/png;base64,AAAA', gallery: [] } } };
   await assert.rejects(service.update('session', 'offer', payload), error => error.getStatus() === 400);
   assert.equal(updates, undefined);

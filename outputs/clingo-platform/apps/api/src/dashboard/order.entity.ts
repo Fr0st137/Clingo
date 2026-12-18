@@ -58,6 +58,7 @@ export class OrderEntity {
 
   @Column({ name: "selected_options", nullable: true, type: "simple-json" })
   selectedOptions!: {
+    providerClientId?: string;
     photos?: import("./booking-photo.types").BookingPhotoRef[];
     addOns: Array<{ id: string; label: string; quantity: number }>;
     frequencyId: string;

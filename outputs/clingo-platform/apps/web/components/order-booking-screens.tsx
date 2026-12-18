@@ -1,5 +1,6 @@
 "use client";
 
+import { TimePicker } from "../../../shared/time-picker";
 import Link from "next/link";
 import { useBookingPhotos } from "../lib/booking-photos";
 import { BookingPhotosEditor } from "./booking-photos-editor";
@@ -147,11 +148,9 @@ function SingleSessionOrderDateScreen(props: BookingPageProps) {
         <div className="box-border flex h-[51px] min-w-0 w-full items-center rounded-[30px] border border-[#e5e7eb] bg-[#f4f6f9] p-[7px] shadow-[0_4px_7px_rgba(0,0,0,0.04)]">
           {["Rano", "Południe", "Wieczór"].map((label, index) => <button aria-pressed={period === index} className={`h-[37px] flex-1 rounded-[30px] text-[14px] font-medium ${index === period ? "bg-white text-[#0079de] shadow-[0_1px_3px_rgba(0,0,0,0.06)]" : "text-[#2e3b4c]"}`} key={label} onClick={() => setPeriod(index)} type="button">{label}</button>)}
         </div>
-        <div className="grid min-w-0 w-full grid-cols-4 gap-2">{times.map(time => {
-          const slot = daySlots.find(s => s.time === time);
-          const selected = slot?.startsAt === draft.startsAt;
-          return <button aria-label={`Godzina ${time}`} aria-pressed={!!selected} disabled={loading || !slot || !ready} onClick={() => slot && update({ startsAt: slot.startsAt })} className={`h-[46px] rounded-[30px] border text-[14px] shadow-[0_1px_7px_rgba(0,0,0,0.04)] ${selected ? "border-[#0079de] bg-[#0079de] font-medium text-white" : !slot || loading ? "border-[#e5e7eb] bg-[#f4f6f9] text-[#9ca3af]" : "border-[#e5e7eb] bg-white text-[#2e3b4c]"}`} key={time} type="button">{time}</button>;
-        })}</div>
+        <TimePicker label="Godzina rozpoczęcia" value={draft.startsAt ?? ""} disabled={loading || !ready}
+          options={daySlots.filter(slot => times.includes(slot.time)).map(slot => ({ label: slot.time, value: slot.startsAt }))}
+          onChange={startsAt => update({ startsAt })} />
         <p aria-live="polite" className="m-0 text-[13px] leading-5 text-[#7c8691]">{loading ? "Sprawdzamy dostępne terminy…" : selectedSlot ? `${bookingDayLabel(date)}, ${selectedSlot.time}–${bookingTime(selectedSlot.endsAt)}` : daySlots.length ? "Wybierz godzinę rozpoczęcia. Terminy w czasie polskim." : "Brak dostępnych terminów. Wybierz inny dzień lub miesiąc albo zmniejsz zakres usługi."}</p>
         <ErrorNotice message={error} status={errorStatus} backHref={`/zamowienie?${props.query}`} />
         {error ? <button type="button" className="text-[14px] text-[#0079de]" onClick={() => setRevision(v => v + 1)}>Spróbuj ponownie</button> : null}

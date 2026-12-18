@@ -1,6 +1,14 @@
 export type AdditionalPosition = { id: string; title: string; quantity: string; price: string };
 export type QuoteLine = { label: string; amount: number };
 
+export function singleOrderBaseMinor(offer: { priceMinor: number; configuration?: { ratePerSquareMeterMinor?: number; areaTiers?: Array<{ minSquareMeters: number; maxSquareMeters: number | null }> } }, area: number): number | null {
+  if (!Number.isInteger(area) || area < 1 || area > 10000) return null;
+  const configuration = offer.configuration;
+  if (configuration?.areaTiers?.length && !configuration.areaTiers.some(tier => area >= tier.minSquareMeters && (tier.maxSquareMeters === null || area <= tier.maxSquareMeters))) return null;
+  const base = configuration?.ratePerSquareMeterMinor === undefined ? offer.priceMinor : Math.round(area * configuration.ratePerSquareMeterMinor);
+  return Number.isSafeInteger(base) && base >= 1 && base <= 10000000 ? base : null;
+}
+
 export function nonNegativeMinor(value: string): number | null {
   const match = /^(\d{1,6})(?:[.,](\d{1,2}))?$/.exec(value.trim());
   if (!match) return null;
@@ -28,7 +36,7 @@ export function orderQuote(base: number, extras: QuoteLine[], rows: AdditionalPo
   if (discount.mode === "percent") {
     const value = Number(discount.value.replace(",", "."));
     if (!/^\d{1,3}(?:[.,]\d{1,2})?$/.test(discount.value) || value < 0 || value > 100) throw new Error("Podaj rabat od 0 do 100%.");
-    discountMinor = Math.round(subtotal * value / 100);
+    discountMinor = Math.round(subtotal * Math.round(value * 100) / 10000);
   } else {
     const value = nonNegativeMinor(discount.value);
     if (value === null) throw new Error("Podaj poprawną kwotę rabatu.");

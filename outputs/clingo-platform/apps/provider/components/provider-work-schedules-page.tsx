@@ -5,7 +5,9 @@ import { ProviderShell } from "./provider-shell";
 import { ProviderAbsenceDialog } from "./provider-absence-dialog";
 import { TeamState, useEmployees } from "./provider-team-data";
 import { dayMinutes, hoursLabel, initials, minutes, weekMinutes } from "../lib/provider-client";
-import { monthMinutes, parseDay, scheduleCsv, scheduleOn, shiftDate, warsawToday, weekDates } from "../lib/provider-schedule";
+import { monthMinutes, parseDay, scheduleOn, shiftDate, warsawToday, weekDates } from "../lib/provider-schedule";
+
+import { schedulePdf } from "../lib/provider-schedule-pdf";
 
 const asset = (name: string) => `/figma-assets/work-schedules/${name}.svg`;
 const dateLabel = (date: string) => new Intl.DateTimeFormat("pl-PL", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(parseDay(date));
@@ -28,8 +30,8 @@ function Schedules() {
   const timelineWidth = (endHour - startHour) * 100;
   const hours = Array.from({ length: endHour - startHour }, (_, i) => startHour + i);
   function download() {
-    const url = URL.createObjectURL(new Blob([scheduleCsv(employees, dates)], { type: "text/csv;charset=utf-8" }));
-    const link = document.createElement("a"); link.href = url; link.download = `grafik-${dates[0]}.csv`; link.click();
+    const url = URL.createObjectURL(schedulePdf(employees, dates));
+    const link = document.createElement("a"); link.href = url; link.download = `grafik-${dates[0]}.pdf`; link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   return <section className="work-schedules-content schedules-figma" aria-label="Grafiki pracy">

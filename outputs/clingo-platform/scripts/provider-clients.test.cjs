@@ -6,6 +6,7 @@ const apiRequire = require('node:module').createRequire(resolve(__dirname, '../a
 const { UnauthorizedException } = apiRequire('@nestjs/common');
 const { ProviderClientsService } = require('../apps/api/dist/provider/provider-clients.service');
 const { clientInput } = require('../apps/api/dist/provider/provider-clients.input');
+const { ProviderAccountEntity } = require('../apps/api/dist/provider/provider.entity');
 const draft = () => ({ name: 'Łukasz Żak', email: '', phone: '', street: '', postalCode: '', city: '', notes: '' });
 const status = code => error => error.getStatus() === code;
 function setup(role = 'owner') {
@@ -18,6 +19,14 @@ function setup(role = 'owner') {
     async findOneBy(where) { const row = [...rows.values()].find(row => matches(row, where)); return row ? structuredClone(row) : null; },
     async update(where, input) { const row = rows.get(where.id); if (!row || !matches(row, where)) return { affected: 0 }; rows.set(row.id, { ...row, ...input }); return { affected: 1 }; }
   };
+  let queue = Promise.resolve();
+  repository.manager = { transaction(callback) {
+    const result = queue.then(() => callback({
+      async findOne(entity, { where, lock }) { assert.equal(entity, ProviderAccountEntity); assert.equal(lock.mode, 'pessimistic_write'); return { id: where.id }; },
+      findOneBy: (_entity, where) => repository.findOneBy(where), find: (_entity, options) => repository.find(options),
+      create: (_entity, input) => repository.create(input), save: (_entity, input) => repository.save(input), update: (_entity, where, input) => repository.update(where, input)
+    })); queue = result.catch(() => {}); return result;
+  } };
   const service = new ProviderClientsService({ async sessionUser(token) { if (!token) throw new UnauthorizedException(); return { id: token }; } }, { async findOneBy({ userId }) { return userId === 'none' ? null : { accountId: userId, role }; } }, repository);
   return { service, rows };
 }
@@ -57,4 +66,14 @@ test('concurrent client edits cannot silently overwrite contact details or notes
   assert.equal(results.find(result => result.status === 'rejected').reason.getStatus(), 409);
   const winner = results.find(result => result.status === 'fulfilled').value;
   assert.deepEqual(await service.get('a', created.id), winner);
+});
+test('a concurrent manual create cannot duplicate a normalized email or the platform identity of an edited contact', async () => {
+  const { service, rows } = setup();
+  const results = await Promise.allSettled([service.create('a', { ...draft(), email: ' CLIENT@example.test ' }), service.create('a', { ...draft(), email: 'client@example.test' })]);
+  assert.equal(results.filter(row => row.status === 'fulfilled').length, 1); assert.equal(results.find(row => row.status === 'rejected').reason.getStatus(), 400);
+  const saved = results.find(row => row.status === 'fulfilled').value;
+  Object.assign(rows.get(saved.id), { platformEmail: 'client@example.test', email: 'contact@example.test' });
+  await assert.rejects(() => service.create('a', { ...draft(), email: 'client@example.test' }), status(400));
+  assert.equal((await service.create('b', { ...draft(), email: 'client@example.test' })).revision, 1);
+  await service.create('a', draft()); await service.create('a', draft());
 });

@@ -11,6 +11,7 @@ import { MAX_BOOKING_SESSIONS } from "./booking-policy";
 import { serviceAreaStatus } from "./service-area";
 import { bookingBusy, lockBookingProfile } from "./booking-bridge";
 import { assignStaff, loadStaffing, staffedSlots, planStaffedSessions, withRosterHours, rosterHours, type AssignedEmployee } from "./staffing";
+import { ensureBookingClient } from "../provider/provider-booking-client";
 
 @Injectable()
 export class BookingService {
@@ -284,6 +285,8 @@ export class BookingService {
             requiredWorkMinutes: Math.round((Number(quote.pricingId.slice(5)) * offer.areaPricing.minutesPer100 / 100 + (input.addOns ?? []).reduce((sum, row) => sum + (offer.addOns?.find(addOn => addOn.id === row.id)?.durationMinutes ?? 0) * (row.quantity ?? 0), 0) * (quote.estimatedWorkers ?? 1)) * 10000) / 10000,
             estimatedWorkers: quote.estimatedWorkers ?? 1 } } : {}), photos: photos.map(({ id, label }) => ({ id, label })), contactName, contactPhone, accessMethod, apartment, notes, invoice, sessions, requestId, requestHash: fingerprint }
       });
+      const client = await ensureBookingClient(manager, offer.accountId, order);
+      if (client) order.selectedOptions!.providerClientId = client.id;
       const saved = await manager.save(order);
       for (const photo of photos) await manager.insert(BookingPhotoEntity, { id: photo.id, orderId: saved.id, data: photo.data });
       return saved.id;

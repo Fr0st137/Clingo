@@ -52,7 +52,7 @@ export async function withRosterHours(manager: EntityManager, profile: ProviderP
 }
 
 // No employee data is returned by public availability/schedule endpoints.
-export async function loadStaffing(manager: EntityManager, profile: ProviderProfileEntity, excluding?: { orderId?: string; sessionIndex?: number; jobId?: string; manualProjectId?: string }): Promise<Staffing | null> {
+export async function loadStaffing(manager: EntityManager, profile: ProviderProfileEntity, excluding?: { orderId?: string; sessionIndex?: number; jobId?: string; manualProjectId?: string; skipUnassignedManualJobs?: boolean }): Promise<Staffing | null> {
   if (!profile.accountId) return null; // Independent legacy catalogue entries keep their old calendar.
   const { employees, category } = await roster(manager, profile);
   const profiles = await manager.find(ProviderProfileEntity, { where: { accountId: profile.accountId } });
@@ -69,6 +69,7 @@ export async function loadStaffing(manager: EntityManager, profile: ProviderProf
   }
   for (const job of await manager.find(ProviderJobEntity, { where: { accountId: profile.accountId, status: "scheduled" } })) {
     if (job.id === excluding?.jobId || job.multiOrderId && job.multiOrderId===excluding?.manualProjectId) continue;
+    if (excluding?.skipUnassignedManualJobs && !job.multiOrderId && !job.employeeId && !job.employees?.length) continue;
     const start = warsawDate(job.date, `${String(Math.floor(job.startMinute / 60)).padStart(2, "0")}:${String(job.startMinute % 60).padStart(2, "0")}`);
     const config = offers.find(row => row.id === job.offerId)?.configuration;
     occupied.push({ startsAt: start, endsAt: new Date(+start + job.durationMinutes * 60_000), employeeIds: job.employees?.length ? job.employees.map(row=>row.id) : job.employeeId ? [job.employeeId] : null, bufferMinutes: config?.bufferEnabled ? config.bufferMinutes : 0 });

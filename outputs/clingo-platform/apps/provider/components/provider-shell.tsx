@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ProviderModal } from "./provider-modal";
 import { ProviderLogout, ProviderSession, useProvider } from "./provider-session";
 import { useSettingsResource } from "./provider-settings-state";
 import { initials } from "../lib/provider-client";
-import { timeLabel, type Job } from "../lib/provider-jobs";
-import { parseDay, warsawToday } from "../lib/provider-schedule";
+import { jobDetailsHref, nextScheduledJob, timeLabel, type Job } from "../lib/provider-jobs";
+import { parseDay } from "../lib/provider-schedule";
 
 const sidebarAsset = (name: string) => `/figma-assets/sidebar/${name}`;
 
@@ -61,11 +61,18 @@ function ProviderNavItem({ label, icon, href, active }: {
 
 function ProviderNextOrder() {
   const resource = useSettingsResource<Job[]>("jobs");
-  const today = warsawToday();
-  const job = (resource.data ?? []).filter(row => row.status === "scheduled" && row.date >= today).sort((a, b) => a.date.localeCompare(b.date) || a.startMinute - b.startMinute)[0];
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const tick = () => { if (document.visibilityState === "visible") setNow(new Date()); };
+    const timer = window.setInterval(tick, 15000);
+    window.addEventListener("focus", tick);
+    document.addEventListener("visibilitychange", tick);
+    return () => { window.clearInterval(timer); window.removeEventListener("focus", tick); document.removeEventListener("visibilitychange", tick); };
+  }, []);
+  const job = nextScheduledJob(resource.data ?? [], now);
   if (resource.loading || resource.error || !job) return <div className="next-order next-order-empty" role="status"><strong>Najbliższe zlecenie</strong><span>{resource.loading ? "Wczytywanie…" : resource.error ? "Nie udało się wczytać zlecenia." : "Brak zaplanowanych zleceń"}</span>{resource.error && <button type="button" onClick={resource.reload}>Spróbuj ponownie</button>}</div>;
   const day = new Intl.DateTimeFormat("pl-PL", { day: "numeric", month: "long", timeZone: "UTC" }).format(parseDay(job.date));
-  return <Link className="next-order next-order-link" href={`/orders/${job.id}/edit`} aria-label={`Najbliższe zlecenie: ${job.serviceTitle}, ${job.date}, ${timeLabel(job.startMinute)}`}>
+  return <Link className="next-order next-order-link" href={jobDetailsHref(job)} aria-label={`Najbliższe zlecenie: ${job.serviceTitle}, ${job.date}, ${timeLabel(job.startMinute)}`}>
     <div className="next-order-service"><img src={sidebarAsset("service-cleaning.png")} alt="" /><div><strong>{job.serviceTitle}</strong><span>{job.clientName}</span></div></div>
     <img className="next-order-divider" src={sidebarAsset("order-divider.svg")} alt="" />
     <div className="next-order-time"><strong className="next-order-hours"><span>{timeLabel(job.startMinute)}</span><img src={sidebarAsset("order-arrow.svg")} alt="do" /><span>{timeLabel(job.startMinute + job.durationMinutes)}</span></strong><span>{day}</span></div>

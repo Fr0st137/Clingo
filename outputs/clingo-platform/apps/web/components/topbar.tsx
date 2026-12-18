@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import { CSSProperties, useEffect, useState } from "react";
+import { CSSProperties, useEffect, useRef, useState } from "react";
 import { ProviderNameSearch } from "./provider-name-search";
 
 type TopbarProps = {
@@ -20,18 +20,22 @@ export function Topbar({ isMenuOpen = false, onMenuToggle }: TopbarProps) {
   const [isAccountPanelOpen, setIsAccountPanelOpen] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(isMenuOpen);
+  const panelMenu = useRef<HTMLDivElement>(null);
 
   const effectiveMobileOpen = isMenuOpen || isMobileOpen;
   const panelCopy = {
     notification: {
+      destination: "/zamowienia",
       title: "Powiadomienia",
       text: "Zaloguj się, aby otrzymywać powiadomienia o zamówieniach, statusach i promocjach."
     },
     favorites: {
+      destination: "/ulubione",
       title: "Ulubione",
       text: "Zaloguj się i twórz listę ulubionych, aby łatwo wracać do najciekawszych propozycji."
     },
     chat: {
+      destination: "/chat",
       title: "Chat",
       text: "Zaloguj się, aby korzystać z chatu i łatwo komunikować się z usługodawcami."
     }
@@ -40,6 +44,24 @@ export function Topbar({ isMenuOpen = false, onMenuToggle }: TopbarProps) {
   useEffect(() => {
     setIsAuthenticated(document.cookie.split("; ").some((cookie) => cookie === "clingo-auth=1"));
   }, []);
+
+  useEffect(() => {
+    if (!isPanelOpen) return;
+    function closeOutside(event: PointerEvent) {
+      if (event.target instanceof Node && !panelMenu.current?.contains(event.target)) setIsPanelOpen(false);
+    }
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      panelMenu.current?.querySelector<HTMLButtonElement>('button[aria-expanded="true"]')?.focus();
+      setIsPanelOpen(false);
+    }
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [isPanelOpen]);
 
   const togglePanel = (nextPanelType: "notification" | "favorites" | "chat") => {
     const shouldClose = isPanelOpen && panelType === nextPanelType;
@@ -86,6 +108,7 @@ export function Topbar({ isMenuOpen = false, onMenuToggle }: TopbarProps) {
 
           <div className="header-not-login__actions" aria-label="Szybkie akcje">
             <div
+              ref={panelMenu}
               className={`header-not-login__notifications-menu${isPanelOpen ? " is-open" : ""}`}
               data-panel-type={panelType}
             >
@@ -95,6 +118,7 @@ export function Topbar({ isMenuOpen = false, onMenuToggle }: TopbarProps) {
                   type="button"
                   aria-label="Powiadomienia"
                   aria-expanded={isPanelOpen && panelType === "notification"}
+                  aria-controls="header-action-panel"
                   onClick={() => togglePanel("notification")}
                 >
                   <img src={assetPath("assets/icons/header-notification-bell.svg")} alt="" width={16} height={16} />
@@ -105,7 +129,8 @@ export function Topbar({ isMenuOpen = false, onMenuToggle }: TopbarProps) {
                   type="button"
                   aria-label="Ulubione"
                   aria-expanded={isPanelOpen && panelType === "favorites"}
-                  onClick={() => router.push(isAuthenticated ? "/ulubione" : "/logowanie?next=%2Fulubione")}
+                  aria-controls="header-action-panel"
+                  onClick={() => isAuthenticated ? router.push("/ulubione") : togglePanel("favorites")}
                 >
                   <img src={assetPath("assets/icons/header-heart.svg")} alt="" width={16} height={16} />
                 </button>
@@ -115,13 +140,14 @@ export function Topbar({ isMenuOpen = false, onMenuToggle }: TopbarProps) {
                   type="button"
                   aria-label="Wiadomości"
                   aria-expanded={isPanelOpen && panelType === "chat"}
+                  aria-controls="header-action-panel"
                   onClick={() => togglePanel("chat")}
                 >
                   <img src={assetPath("assets/icons/header-chat.svg")} alt="" width={16} height={16} />
                 </button>
               </div>
 
-              <div className="header-not-login__notifications-panel" aria-label={panelCopy[panelType].title}>
+              <div id="header-action-panel" className="header-not-login__notifications-panel" role="region" aria-label={panelCopy[panelType].title}>
                 <img
                   className="header-not-login__notifications-shape"
                   width={325}
@@ -135,11 +161,11 @@ export function Topbar({ isMenuOpen = false, onMenuToggle }: TopbarProps) {
                 <div className="header-not-login__notifications-content">
                   <p className="header-not-login__notifications-title">{panelCopy[panelType].title}</p>
                   <p className="header-not-login__notifications-text">{panelCopy[panelType].text}</p>
-                  <Link className="header-not-login__notifications-login" href="/logowanie?next=/zamowienia">
+                  <Link className="header-not-login__notifications-login" href={`/logowanie?next=${encodeURIComponent(panelCopy[panelType].destination)}`}>
                     Zaloguj się
                   </Link>
                   <p className="header-not-login__notifications-register">
-                    Nie masz konta? <Link href="/logowanie?mode=register&next=/zamowienia">Zarejestruj się</Link>
+                    Nie masz konta? <Link href={`/logowanie?mode=register&next=${encodeURIComponent(panelCopy[panelType].destination)}`}>Zarejestruj się</Link>
                   </p>
                 </div>
               </div>

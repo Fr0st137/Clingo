@@ -1,4 +1,5 @@
 "use client";
+import { TimePicker as TimeDropdown } from "../../../shared/time-picker";
 import { bookingDate, type BookingSlot } from "../lib/booking-client";
 export type CalendarAvailability = { days: Array<{ date: string; slots: BookingSlot[] }>; today: string; maxDate: string };
 const periods = {
@@ -143,31 +144,15 @@ export function TimePicker({
         ))}
       </div>
 
-      <div className={`grid grid-cols-4 ${variant === "reschedule" ? "min-h-[270px] content-start gap-[8px]" : "gap-[7px]"}`}>
-        {displayedTimes.map((time) => {
+      <TimeDropdown label="Godzina rozpoczęcia" value={selectedTime ?? ""} disabled={loading}
+        options={displayedTimes.flatMap(time => {
           const slot = slots.find(item => item.time === time);
-          const unavailable = loading || !slot || !withinAvailability(time);
-          const selected = selectedTime === time;
-          return (
-            <button
-              aria-label={`Godzina ${time}`}
-              aria-pressed={selected}
-              className={[
-                "h-[46px] rounded-[30px] border text-[14px] transition-colors",
-                selected ? "border-[#0079de] bg-[#0079de] font-medium text-white" : "",
-                !selected && unavailable ? "border-[#f0f2f4] bg-[#f4f6f9] text-[#afb5bf]" : "",
-                !selected && !unavailable ? "border-[#f0f2f4] bg-white font-medium text-[#2e3b4c] hover:border-[#bfdbfe]" : ""
-              ].join(" ")}
-              disabled={unavailable}
-              key={time}
-              onClick={() => slot && onTimeSelect(slot)}
-              type="button"
-            >
-              {time}
-            </button>
-          );
+          return slot && withinAvailability(time) ? [{ label: time, value: time }] : [];
         })}
-      </div>
+        onChange={time => {
+          const slot = slots.find(item => item.time === time);
+          if (slot) onTimeSelect(slot);
+        }} />
     </section>
   );
 }

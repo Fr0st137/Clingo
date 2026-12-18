@@ -96,7 +96,7 @@ export function offerConfiguration(value: unknown): OfferConfiguration {
     seen.add(id);
     if (addOn.billingUnit !== "piece" && addOn.billingUnit !== "halfHour") throw new BadRequestException("Wybierz sposób rozliczania usługi dodatkowej.");
     const billingUnit: OfferAddOn["billingUnit"] = addOn.billingUnit;
-    return { id, title: textInput(addOn.title, "nazwa usługi dodatkowej", 100, true), priceMinor: integer(addOn.priceMinor, "Cena usługi dodatkowej", 1, 10000000), billingUnit };
+    return { id, title: textInput(addOn.title, "nazwa usługi dodatkowej", 100, true), priceMinor: integer(addOn.priceMinor, "Cena usługi dodatkowej", 0, 10000000), billingUnit };
   });
   let presentation: OfferConfiguration["presentation"];
   if (input.presentation !== undefined) {

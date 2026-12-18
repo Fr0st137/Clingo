@@ -3,8 +3,16 @@ import { parseDay, shiftDate } from "./provider-schedule";
 
 export type AnalyticsFilters = { start: string; end: string; offer: string; employee: string };
 export type AnalyticsMetric = "value" | "count" | "hours";
-export const employeeKey = (job: Job) => job.employeeId ?? (job.employeeName ? `former:${job.employeeName}` : "unassigned");
-export const employeeLabel = (job: Job) => job.employeeId ? job.employeeName : job.employeeName ? `${job.employeeName} (usunięty)` : "Bez przypisania";
+export function jobEmployees(job: Job): Array<{ id: string; name: string }> {
+  const snapshots = (job.employees ?? []).filter(row => typeof row.id === "string" && !!row.id);
+  const storedIds = (job.employeeIds ?? []).filter(id => typeof id === "string" && !!id);
+  const ids = [...new Set(snapshots.length ? snapshots.map(row => row.id) : storedIds.length ? storedIds : job.employeeId ? [job.employeeId] : [])];
+  if (!ids.length) return [{ id: job.employeeName ? `former:${job.employeeName}` : "unassigned", name: job.employeeName ? `${job.employeeName} (usunięty)` : "Bez przypisania" }];
+  return ids.map(id => ({ id, name: snapshots.find(row => row.id === id && row.name)?.name || (ids.length === 1 && id === job.employeeId ? job.employeeName : "") || id }));
+}
+export const employeeKey = (job: Job) => jobEmployees(job)[0].id;
+export const employeeLabel = (job: Job) => jobEmployees(job).map(row => row.name).join(", ");
+export const jobHasEmployee = (job: Job, id: string) => jobEmployees(job).some(row => row.id === id);
 export const money = (minor: number) => new Intl.NumberFormat("pl-PL", { style: "currency", currency: "PLN" }).format(minor / 100);
 export const numberLabel = (value: number) => new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 1 }).format(value);
 
@@ -21,13 +29,15 @@ function totals(jobs: Job[]) {
   return { value, count: completed.length, hours: completed.reduce((sum, job) => sum + job.durationMinutes, 0) / 60, average: completed.length ? value / completed.length : 0 };
 }
 
-function ranking(jobs: Job[], key: (job: Job) => string, label: (job: Job) => string) {
+function ranking(jobs: Job[], members: (job: Job) => Array<{ id: string; name: string }>, selected = "") {
   const groups = new Map<string, { id: string; name: string; jobs: Job[] }>();
   for (const job of jobs.filter(job => job.status === "completed")) {
-    const id = key(job);
-    const group = groups.get(id) ?? { id, name: label(job), jobs: [] };
-    group.jobs.push(job);
-    groups.set(id, group);
+    for (const { id, name } of members(job)) {
+      if (selected && id !== selected) continue;
+      const group = groups.get(id) ?? { id, name, jobs: [] };
+      group.jobs.push(job);
+      groups.set(id, group);
+    }
   }
   return [...groups.values()].map(group => ({ id: group.id, name: group.name, ...totals(group.jobs) })).sort((a, b) => b.value - a.value || a.name.localeCompare(b.name, "pl"));
 }
@@ -37,7 +47,7 @@ export function analyzeJobs(jobs: Job[], filters: AnalyticsFilters) {
   if (!days) return null;
   const previousStart = shiftDate(filters.start, -days);
   const previousEnd = shiftDate(filters.start, -1);
-  const scoped = jobs.filter(job => !job.releasedByCompletion && (!filters.offer || job.offerId === filters.offer) && (!filters.employee || employeeKey(job) === filters.employee));
+  const scoped = jobs.filter(job => !job.releasedByCompletion && (!filters.offer || job.offerId === filters.offer) && (!filters.employee || jobHasEmployee(job, filters.employee)));
   const current = scoped.filter(job => job.date >= filters.start && job.date <= filters.end).sort((a, b) => a.date.localeCompare(b.date) || a.startMinute - b.startMinute || a.id.localeCompare(b.id));
   const previous = scoped.filter(job => job.date >= previousStart && job.date <= previousEnd);
   const counts = { scheduled: 0, completed: 0, cancelled: 0 };
@@ -54,7 +64,7 @@ export function analyzeJobs(jobs: Job[], filters: AnalyticsFilters) {
     const comparisonEnd = shiftDate(comparisonStart, length - 1);
     return { start, end, comparisonStart, comparisonEnd, current: totals(current.filter(job => job.date >= start && job.date <= end)), previous: totals(previous.filter(job => job.date >= comparisonStart && job.date <= comparisonEnd)) };
   });
-  return { current, previous, previousStart, previousEnd, totals: totals(current), previousTotals: totals(previous), counts, activeClients: activeClients.size, returning, series, services: ranking(current, job => job.offerId, job => job.serviceTitle), employees: ranking(current, employeeKey, employeeLabel) };
+  return { current, previous, previousStart, previousEnd, totals: totals(current), previousTotals: totals(previous), counts, activeClients: activeClients.size, returning, series, services: ranking(current, job => [{ id: job.offerId, name: job.serviceTitle }]), employees: ranking(current, jobEmployees, filters.employee) };
 }
 
 export function percentageChange(current: number, previous: number) {

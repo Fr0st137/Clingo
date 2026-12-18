@@ -67,3 +67,34 @@ test('K02: board and profile restore identical historical addon links and quanti
     assert.equal(Object.keys(request.offerAddOnQuantities(offer, value)).length, 0);
   }
 });
+
+test('free piece and half-hour addons retain their quantities and time without increasing the catalogue or API quote', () => {
+  const free = { ...offer, addOns: [{ id: 'windows', label: 'Okna', priceValue: 0, durationMinutes: 0 }, { id: 'ironing', label: 'Prasowanie', priceValue: 0, durationMinutes: 30 }] };
+  const selection = { pricingId: '62', frequencyId: 'once', addOns: [{ id: 'windows', quantity: 3 }, { id: 'ironing', quantity: 2 }] };
+  const api = quoteBooking(free, selection), catalogue = quoteCatalogueListing(free, '62', 'windows:3,ironing:2');
+  assert.equal(api.totalValue, 165); assert.equal(api.durationMinutes, 255); assert.equal(api.addOns.length, 2);
+  assert.deepEqual(api.addOns.map(row => row.quantity), [3, 2]); assert.equal(api.summary.lines[1].value, '0 zł'); assert.equal(api.summary.lines[2].value, '0 zł');
+  assert.deepEqual(JSON.parse(JSON.stringify(catalogue)), api);
+});
+
+test('H01: all historical, homepage and published addon IDs quote the same offer and restore its real IDs', () => {
+  const aliases = [
+    ['mycie-okien', 'window-cleaning', 'windows'], ['lodowka', 'fridge-cleaning', 'fridge'],
+    ['piekarnik', 'oven-cleaning', 'oven'], ['okap', 'hood-cleaning', 'hood'],
+    ['szafa', 'wardrobe-inside', 'wardrobe'], ['szafki', 'cabinet-inside', 'cabinets'],
+    ['kuweta', 'litter-box', 'litter']
+  ];
+  for (const ids of aliases) for (const offeredId of ids.slice(1)) {
+    const available = { ...offer, addOns: [{ id: offeredId, label: 'Dodatek', priceValue: 30, durationMinutes: 0 }] };
+    for (const requestedId of ids) {
+      const quote = quoteCatalogueListing(available, '62', `${requestedId}:2`);
+      assert.equal(quote.totalValue, 225);
+      assert.equal(quote.addOns[0].id, offeredId);
+      assert.equal(request.offerAddOnQuantities(available, `${requestedId}:2`)[offeredId], 2);
+    }
+    const combined = quoteCatalogueListing(available, '62', ids.map(id => `${id}:1`).join(','));
+    assert.equal(combined.addOns.length, 1);
+    assert.equal(combined.addOns[0].quantity, 3);
+  }
+  assert.equal(quoteCatalogueListing(offer, '62', 'windows:1'), undefined);
+});

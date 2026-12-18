@@ -1,7 +1,11 @@
 "use strict";
 
 window.initializeClingoHomepage = function(root, navigate, images = {}, options = {}) {
-  const initialValues = options.initialValues || {};
+  let initialValues = options.initialValues || {};
+  const draftKey = "clingo-homepage-search";
+  if (options.persistSearch) {
+    try { initialValues = JSON.parse(sessionStorage.getItem(draftKey) || "null") || initialValues; } catch {}
+  }
   const controller = new AbortController();
   const listen = (target, type, callback, options = {}) => target.addEventListener(type, callback, { ...(typeof options === "boolean" ? { capture: options } : options), signal: controller.signal });
 ﻿"use strict";
@@ -41,9 +45,19 @@ const headerMobileBackdrop = root.querySelector("[data-header-mobile-backdrop]")
 const headerMobileMenu = root.querySelector("[data-header-mobile-menu]");
 let setNotificationsOpen = () => {};
 let refreshAreaFieldState = () => {};
-let selectedServiceValue = "";
+let selectedServiceValue = typeof initialValues.service === "string" ? initialValues.service : "";
+let restoring = true;
+const saveSearch = () => {
+  if (!options.persistSearch || restoring) return;
+  try {
+    sessionStorage.setItem(draftKey, JSON.stringify({ service: selectedServiceValue, area: areaInput?.value || "",
+      location: locationInput?.value || "", addons: addonItems.filter(item => item.quantity > 0).map(item => `${item.id}:${item.quantity}`).join(",") }));
+  } catch {}
+};
+listen(root, "input", () => queueMicrotask(saveSearch));
+listen(root, "click", () => queueMicrotask(saveSearch), true);
 
-const addonItems = [
+const defaultAddonItems = [
   { id: "window-cleaning", title: "Mycie okien", icon: "/clingo-homepage/assets/icons/addon-mycie-okien.png", quantity: 0 },
   { id: "fridge-cleaning", title: "Czyszczenie lodówki", icon: "/clingo-homepage/assets/icons/addon-lodowka.png", quantity: 0 },
   { id: "dishes", title: "Mycie naczyń", icon: "/clingo-homepage/assets/icons/addon-naczynia.png", quantity: 0 },
@@ -56,14 +70,26 @@ const addonItems = [
   { id: "litter-box", title: "Sprzątanie kuwety", icon: "/clingo-homepage/assets/icons/addon-kuweta.png", quantity: 0 }
 ];
 
-for (const addOn of options.addOns || []) {
+const serviceType = () => Array.from(serviceOptions).find(item => item.dataset.serviceOption === selectedServiceValue)?.dataset.serviceType;
+const makeAddonItems = () => {
+  if (!selectedServiceValue && options.requireServiceForAddons) return [];
+  if (!options.addOnsByService) return serviceType()?.startsWith("homes") || serviceType() === "offices" ? defaultAddonItems.map(item => ({ ...item, quantity: 0 })) : [];
+  const available = selectedServiceValue ? options.addOnsByService[serviceType()] || [] : options.addOns || [];
+  return available.map(addOn => ({
+    id: addOn.id, title: addOn.label,
+    icon: defaultAddonItems.find(item => item.id === addOn.id)?.icon || "/clingo-homepage/assets/icons/services-extra.svg", quantity: 0
+  }));
+};
+let addonItems = makeAddonItems();
+
+for (const addOn of options.addOnsByService ? [] : options.addOns || []) {
   if (!addonItems.some(item => item.id === addOn.id)) {
     addonItems.push({ id: addOn.id, title: addOn.label, icon: "/clingo-homepage/assets/icons/services-extra.svg", quantity: 0 });
   }
 }
 
 for (const selection of (initialValues.addons || "").split(",")) {
-  const [id, rawQuantity] = selection.split(":");
+  const [id, rawQuantity = "1"] = selection.split(":");
   const item = addonItems.find(item => item.id === id);
   const quantity = Number(rawQuantity);
   if (item && Number.isInteger(quantity) && quantity > 0) item.quantity = Math.min(20, quantity);
@@ -114,10 +140,13 @@ const closeSearchDropdowns = () => {
 
 listen(document, "keydown", event => {
   if (event.key !== "Escape") return;
+  const activeNotificationButton = notificationsMenu?.querySelector('button[aria-expanded="true"]');
+  setNotificationsOpen(false);
   const serviceWasOpen = serviceMenu?.classList.contains("is-open");
   closeSearchDropdowns();
   setAddonsPanelOpen(false);
   if (serviceWasOpen) serviceTrigger?.focus();
+  else activeNotificationButton?.focus();
 });
 
 const setHeaderMobileMenuOpen = (isOpen) => {
@@ -136,6 +165,12 @@ const renderAddons = () => {
 
   addonTotal.textContent = String(getAddonTotal());
   addonsGrid.innerHTML = "";
+  if (!addonItems.length && selectedServiceValue) {
+    const message = document.createElement("p");
+    message.setAttribute("role", "status");
+    message.textContent = "Brak usług dodatkowych dla wybranego rodzaju usługi.";
+    addonsGrid.append(message);
+  }
 
   for (const item of addonItems) {
     const card = document.createElement("article");
@@ -212,6 +247,13 @@ if (addonToggle) {
   listen(addonToggle, "click", (event) => {
     event.stopPropagation();
     setNotificationsOpen(false);
+    if (!selectedServiceValue && options.requireServiceForAddons) {
+      serviceTrigger?.setAttribute("aria-invalid", "true");
+      if (serviceValue) serviceValue.textContent = "Najpierw wybierz rodzaj usługi";
+      serviceMenu?.classList.add("is-open");
+      serviceTrigger?.focus();
+      return;
+    }
 
     if (!addonsPanel) {
       return;
@@ -231,6 +273,13 @@ if (searchSubmit) {
   listen(searchSubmit, "click", () => {
     const params = new URLSearchParams();
     const area = areaInput?.value.replace(/[^\d.,]/g, "").replace(",", ".").trim() || "";
+    if (area && (!Number.isSafeInteger(Number(area)) || Number(area) <= 0)) {
+      areaInput.setCustomValidity("Podaj powierzchnię większą od 0 m².");
+      areaInput.setAttribute("aria-invalid", "true");
+      areaInput.focus();
+      areaInput.reportValidity();
+      return;
+    }
     const address = locationInput?.value.trim() || "";
     const addOnQuantities = new Map();
     addonItems.filter((item) => item.quantity > 0).forEach((item) => {
@@ -244,6 +293,7 @@ if (searchSubmit) {
     const query = params.toString();
     closeSearchDropdowns();
     setAddonsPanelOpen(false);
+    saveSearch();
     navigate(`/tablica-ogloszen${query ? `?${query}` : ""}`);
   });
 }
@@ -307,14 +357,17 @@ if (notificationsMenu) {
 
   const panelContentByType = {
     notification: {
+      destination: "/zamowienia",
       title: "Powiadomienia",
       text: "Zaloguj się, aby otrzymywać powiadomienia o zamówieniach, statusach i promocjach."
     },
     favorites: {
+      destination: "/ulubione",
       title: "Ulubione",
       text: "Zaloguj się i twórz listę ulubionych, aby łatwo wracać do najciekawszych propozycji."
     },
     chat: {
+      destination: "/chat",
       title: "Chat",
       text: "Zaloguj się, aby korzystać z chatu i łatwo komunikować się z usługodawcami."
     }
@@ -328,6 +381,11 @@ if (notificationsMenu) {
     if (notificationsTitle && notificationsText && panelContentByType[panelType]) {
       notificationsTitle.textContent = panelContentByType[panelType].title;
       notificationsText.textContent = panelContentByType[panelType].text;
+      notificationsMenu.querySelector("[data-notifications-panel]")?.setAttribute("aria-label", panelContentByType[panelType].title);
+      const login = new URLSearchParams({ next: panelContentByType[panelType].destination });
+      const register = new URLSearchParams({ mode: "register", next: panelContentByType[panelType].destination });
+      notificationsMenu.querySelector(".header-not-login__notifications-login")?.setAttribute("href", `/logowanie?${login}`);
+      notificationsMenu.querySelector(".header-not-login__notifications-register a")?.setAttribute("href", `/logowanie?${register}`);
     }
 
     notificationButtons.forEach((button) => {
@@ -343,6 +401,11 @@ if (notificationsMenu) {
     listen(button, "click", (event) => {
       event.stopPropagation();
       closeSearchDropdowns();
+      if (document.cookie.split(";").some(cookie => cookie.trim() === "clingo-auth=1")) {
+        setNotificationsOpen(false);
+        navigate(panelContentByType[panelType].destination);
+        return;
+      }
       const isSamePanel = notificationsMenu.classList.contains("is-open")
         && notificationsMenu.dataset.panelType === panelType;
 
@@ -393,7 +456,11 @@ if (serviceTrigger && serviceMenu && serviceValue && serviceOptions.length > 0) 
   for (const option of serviceOptions) {
     listen(option, "click", (event) => {
       event.stopPropagation();
+      const previousService = selectedServiceValue;
       selectedServiceValue = option.dataset.serviceOption || option.textContent || "";
+      serviceTrigger.removeAttribute("aria-invalid");
+      if (previousService !== selectedServiceValue) addonItems = makeAddonItems();
+      renderAddons();
 
       for (const item of serviceOptions) {
         item.classList.toggle("is-selected", item === option);
@@ -402,7 +469,7 @@ if (serviceTrigger && serviceMenu && serviceValue && serviceOptions.length > 0) 
       renderServiceValue();
       serviceMenu.classList.remove("is-open");
 
-      if (option.textContent && option.textContent.includes("Mieszkań i domów")) {
+      if (addonItems.length) {
         setAddonsPanelOpen(true);
       } else {
         setAddonsPanelOpen(false);
@@ -466,6 +533,8 @@ if (areaOptionsRoot && areaTrigger && areaMenu && areaInput && areaSizer && area
   };
 
   const selectAreaValue = (value) => {
+    areaInput.setCustomValidity("");
+    areaInput.removeAttribute("aria-invalid");
     selectedAreaValue = value;
     renderAreaField();
 
@@ -550,10 +619,19 @@ if (areaOptionsRoot && areaTrigger && areaMenu && areaInput && areaSizer && area
     selectAreaInputValue();
   });
 
+  listen(areaInput, "beforeinput", event => {
+    if (event.data && /\D/.test(event.data)) event.preventDefault();
+  });
+
   listen(areaInput, "input", () => {
-    const digitsOnly = areaInput.value.replace(/\D/g, "");
-    areaInput.value = digitsOnly;
-    selectedAreaValue = digitsOnly === "" ? null : Number.parseInt(digitsOnly, 10);
+    areaInput.setCustomValidity("");
+    areaInput.removeAttribute("aria-invalid");
+    const value = areaInput.value;
+    if (!/^\d*$/.test(value) || value !== "" && !Number.isSafeInteger(Number(value))) {
+      renderAreaField();
+      return;
+    }
+    selectedAreaValue = value === "" ? null : Number(value);
     renderAreaField();
 
     for (const option of areaOptionsRoot.querySelectorAll(".home-page__search-area-option")) {
@@ -690,7 +768,31 @@ if (
   renderLocationField();
 }
 
+const contractorMenu = root.querySelector(".header-not-login__contractor-menu");
+const contractorButton = contractorMenu?.querySelector("button");
+if (contractorMenu && contractorButton) {
+  contractorMenu.dataset.controlled = "true";
+  const setOpen = open => {
+    contractorMenu.classList.toggle("is-open", open);
+    contractorButton.setAttribute("aria-expanded", String(open));
+  };
+  setOpen(false);
+  listen(contractorButton, "click", () => setOpen(!contractorMenu.classList.contains("is-open")));
+  listen(contractorMenu, "mouseenter", () => setOpen(true));
+  listen(contractorMenu, "mouseleave", () => { if (!contractorMenu.contains(document.activeElement)) setOpen(false); });
+  listen(contractorMenu, "focusout", event => { if (!contractorMenu.contains(event.relatedTarget)) setOpen(false); });
+  listen(document, "click", event => { if (!contractorMenu.contains(event.target)) setOpen(false); });
+  listen(contractorMenu, "keydown", event => {
+    if (event.key === "Escape") { setOpen(false); contractorButton.focus(); }
+    if (event.key === "ArrowDown") { event.preventDefault(); setOpen(true); contractorMenu.querySelector("a")?.focus(); }
+  });
+}
+
+restoring = false;
+saveSearch();
+
   return () => {
+    saveSearch();
     controller.abort();
     document.body.classList.remove("addons-open", "notifications-open");
   };

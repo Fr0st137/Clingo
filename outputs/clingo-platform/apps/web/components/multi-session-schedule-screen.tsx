@@ -1,5 +1,6 @@
 "use client";
 
+import { TimePicker as TimeDropdown } from "../../../shared/time-picker";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -134,29 +135,9 @@ function AvailabilityPopover({
       <div className="grid gap-[15px]">
         <h2 className="m-0 text-[14px] font-medium leading-normal text-[#2e3b4c]">Wybierz dostępne godziny</h2>
         <div className="flex items-center gap-[15px]">
-          <label className="flex h-[47px] w-[128px] items-center justify-between gap-[10px] rounded-[10px] border border-[#e5e7eb] px-[20px]">
-            <span className="sr-only">Dostępność od</span>
-            <input
-              aria-label="Dostępność od"
-              className="min-w-0 w-full appearance-none border-0 bg-transparent text-[14px] text-[#2e3b4c] outline-none [&::-webkit-calendar-picker-indicator]:hidden"
-              onChange={(event) => onStartChange(event.target.value)}
-              type="time"
-              value={start}
-            />
-            <img alt="" className="h-[14px] w-[14px] shrink-0" src="/figma-assets/schedule-clock.svg" />
-          </label>
+          <TimeDropdown label="Dostępność od" value={start} onChange={onStartChange} />
           <span aria-hidden="true" className="h-[2px] w-[15px] shrink-0 rounded-full bg-[#2e3b4c]" />
-          <label className="flex h-[47px] w-[128px] items-center justify-between gap-[10px] rounded-[10px] border border-[#e5e7eb] px-[20px]">
-            <span className="sr-only">Dostępność do</span>
-            <input
-              aria-label="Dostępność do"
-              className="min-w-0 w-full appearance-none border-0 bg-transparent text-[14px] text-[#2e3b4c] outline-none [&::-webkit-calendar-picker-indicator]:hidden"
-              onChange={(event) => onEndChange(event.target.value)}
-              type="time"
-              value={end}
-            />
-            <img alt="" className="h-[14px] w-[14px] shrink-0" src="/figma-assets/schedule-clock.svg" />
-          </label>
+          <TimeDropdown label="Dostępność do" value={end} onChange={onEndChange} />
         </div>
       </div>
 

@@ -17,6 +17,16 @@ import {ProviderSavedOrderHistory} from "./provider-order-history-dialog";
 const asset = (name: string) => `/figma-assets/orders/details/${name}`;
 type Panel = "employees" | "comments" | "notes" | "history" | "contact" | "service" | null;
 
+function ManualOrderContact({clientId, expanded, onContact}: {
+  clientId: string; expanded: boolean; onContact: () => void;
+}) {
+  const {data} = useSettingsResource<{id: string; canChat: boolean}>(`clients/${encodeURIComponent(clientId)}`);
+  if (data?.id === clientId && data.canChat) {
+    return <a className="order-details-chat" href={`/chat?client=${encodeURIComponent(clientId)}`} target="_blank" rel="noopener noreferrer" aria-label="Otwórz czat z klientem w nowej karcie"><img src={asset("chat.svg")} alt="" /></a>;
+  }
+  return <button className="order-details-chat" type="button" aria-label="Kontakt z klientem" aria-expanded={expanded} onClick={onContact}><img src={asset("chat.svg")} alt="" /></button>;
+}
+
 export function ProviderOrderDetails({ job, onClose, onSaved, onReloaded, onEdit }: {
   job: Job; onClose: () => void; onSaved: (job: Job) => void; onReloaded: (job: Job) => void; onEdit: (job: Job) => void;
 }) {
@@ -102,7 +112,7 @@ export function ProviderOrderDetails({ job, onClose, onSaved, onReloaded, onEdit
     <div id="order-content" role="tabpanel" aria-labelledby={tab === "details" ? "order-tab-details" : "order-tab-extras"} className="order-details-content">
       {tab === "details" ? <>
         <div className="order-details-client">
-          <div className="order-details-person"><div><strong>{current.clientName}</strong>{current.clientPhone ? <a href={`tel:${current.clientPhone.replace(/[^+\d]/g, "")}`}>{current.clientPhone}</a> : <span>Brak telefonu</span>}</div><button className="order-details-chat" type="button" aria-label="Kontakt z klientem" aria-expanded={panel === "contact"} onClick={() => togglePanel("contact")}><img src={asset("chat.svg")} alt="" /></button></div>
+          <div className="order-details-person"><div><strong>{current.clientName}</strong>{current.clientPhone ? <a href={`tel:${current.clientPhone.replace(/[^+\d]/g, "")}`}>{current.clientPhone}</a> : <span>Brak telefonu</span>}</div>{booking && current.bookingId ? <Link className="order-details-chat" aria-label="Otwórz czat z klientem" href={`/chat?order=${encodeURIComponent(current.bookingId)}&visit=${encodeURIComponent(current.sessionId ?? String(current.sessionIndex ?? 1))}`}><img src={asset("chat.svg")} alt="" /></Link> : <ManualOrderContact clientId={current.clientId} expanded={panel === "contact"} onContact={() => togglePanel("contact")} />}</div>
           <div className="order-details-meta"><span>Powierzchnia / sztuki</span><div title={area ? undefined : "Nie podano powierzchni ani liczby sztuk"}>{area ?? "—"}<img src={asset("area.svg")} alt="" /></div></div>
           <div className="order-details-meta"><span>Częstotliwość usługi</span><div>{frequency}<img src={asset("repeat.svg")} alt="" /></div></div>
         </div>

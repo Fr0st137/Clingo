@@ -1,0 +1,25 @@
+.panel { position: fixed; z-index: 1000; display: grid; grid-template-columns: minmax(48px, 82fr) minmax(0, 430fr); align-items: end; gap: 5px; width: min(517px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow-y: auto; color: #2e3b4e; font: inherit; font-size: 14px; filter: drop-shadow(0 2px 6px #0002); }
+.calendar, .weeks { background: white; border-radius: 10px; }
+.calendar { padding: 15px; }
+.heading { height: 48px; display: flex; align-items: center; justify-content: center; gap: clamp(4px, 4vw, 40px); border-bottom: 1px solid #e4e6eb; font-weight: 600; }
+.heading span { text-align: center; min-width: 116px; }
+.heading span::first-letter { text-transform: uppercase; }
+.heading button { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; }
+.heading i { width: 9px; height: 9px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(135deg); }
+.heading button:last-child i { transform: rotate(-45deg); }
+.days, .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.caption { color: #697386; text-transform: uppercase; font-size: 12px; font-weight: 500; }
+.days span, .weeks span { display: grid; place-items: center; }
+.days span, .weeks .caption { height: 40px; }
+.weeks { padding: 3px 0 15px; }
+.weeks span, .grid button { height: clamp(36px, 10vw, 50px); }
+.grid { border-radius: 10px; overflow: hidden; }
+.grid button { display: grid; padding: 4px; background: white; color: inherit; font: inherit; border: 0; border-right: 1px solid #e4e6eb; border-bottom: 1px solid #e4e6eb; border-radius: 0; }
+.grid button:nth-child(7n) { border-right: 0; }
+.grid button:nth-last-child(-n+7) { border-bottom: 0; }
+.grid button[data-muted="true"] { background: #f5f6f8; color: #7d8896; }
+.grid button[data-outside="true"] { color: #cfd4dc; }
+.grid button span { display: grid; place-items: center; border-radius: 8px; }
+.grid button:hover span { background: #eaf4ff; color: #2e3b4e; }
+.grid button[aria-pressed="true"] span { background: #007be2; color: white; }
+.grid button:focus-visible { outline: 2px solid #007be2; outline-offset: -2px; }

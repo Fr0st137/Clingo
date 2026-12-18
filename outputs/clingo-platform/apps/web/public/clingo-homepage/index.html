@@ -17,7 +17,7 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="preload" href="assets/backgrounds/background-clingo-home.svg" as="image" type="image/svg+xml" fetchpriority="high">
   <link rel="stylesheet" href="styles/base.css">
   <link rel="stylesheet" href="styles/header-not-login.css">
@@ -61,21 +61,21 @@
         <div class="header-not-login__actions" aria-label="Szybkie akcje">
           <div class="header-not-login__notifications-menu" data-notifications-menu data-panel-type="notification">
             <div class="header-not-login__notifications-icons">
-          <button class="header-not-login__icon-button header-not-login__icon-button--notification" type="button" aria-label="Powiadomienia" aria-expanded="false" data-header-panel-trigger="notification">
+          <button class="header-not-login__icon-button header-not-login__icon-button--notification" type="button" aria-label="Powiadomienia" aria-expanded="false" aria-controls="header-action-panel" data-header-panel-trigger="notification">
             <img
               src="assets/icons/header-notification-bell.svg" width="16" height="16"
               alt=""
             >
           </button>
 
-          <button class="header-not-login__icon-button header-not-login__icon-button--favorites" type="button" aria-label="Ulubione" aria-expanded="false" data-header-panel-trigger="favorites">
+          <button class="header-not-login__icon-button header-not-login__icon-button--favorites" type="button" aria-label="Ulubione" aria-expanded="false" aria-controls="header-action-panel" data-header-panel-trigger="favorites">
             <img
               src="assets/icons/header-heart.svg" width="16" height="16"
               alt=""
             >
           </button>
 
-          <button class="header-not-login__icon-button" type="button" aria-label="Wiadomości">
+          <button class="header-not-login__icon-button" type="button" aria-label="Wiadomości" aria-expanded="false" aria-controls="header-action-panel" data-header-panel-trigger="chat">
             <img
               src="assets/icons/header-chat.svg" width="16" height="16"
               alt=""
@@ -84,7 +84,7 @@
 
             </div>
 
-            <div class="header-not-login__notifications-panel" aria-label="Powiadomienia" data-notifications-panel>
+            <div id="header-action-panel" class="header-not-login__notifications-panel" role="region" aria-label="Powiadomienia" data-notifications-panel>
               <img class="header-not-login__notifications-shape" src="assets/images/header-notifications-shape.svg" width="325" height="262" alt="" aria-hidden="true">
               <div class="header-not-login__notifications-divider" aria-hidden="true"></div>
 
@@ -100,7 +100,7 @@
           <a class="header-not-login__account-button" href="/zamowienia">Moje konto</a>
 
           <div class="header-not-login__contractor-menu">
-            <button class="header-not-login__contractor-button" type="button" aria-haspopup="true">
+            <button class="header-not-login__contractor-button" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="header-contractor-links">
               <span>Dla Wykonawców</span>
               <img
                 src="assets/icons/header-angle-down.svg" width="14" height="14"
@@ -109,7 +109,7 @@
               >
             </button>
 
-            <div class="header-not-login__contractor-dropdown" aria-label="Menu dla wykonawców">
+            <div id="header-contractor-links" class="header-not-login__contractor-dropdown" aria-label="Menu dla wykonawców">
               <a class="header-not-login__contractor-dropdown-link" href="/dla-wykonawcow">Zaloguj się</a>
               <a class="header-not-login__contractor-dropdown-link" href="/dla-wykonawcow?mode=register">Zostań Wykonawcą</a>
             </div>
@@ -155,7 +155,7 @@
         <div class="home-page__intro-summary">
           <p class="home-page__intro-text">Szukaj wśród</p>
           <div class="home-page__intro-pill">
-            <span>12 348</span>
+            <span>…</span>
           </div>
           <p class="home-page__intro-text">doświadczonych specjalistów</p>
         </div>
@@ -178,9 +178,9 @@
                 <img src="assets/icons/service-broom-1.png" alt="" aria-hidden="true">
                 <span>Sprzątanie obiektów</span>
               </div>
-              <button class="home-page__search-service-option" type="button" data-service-option="Sprzątanie obiektów · Mieszkań i domów">Mieszkań i domów</button>
-              <button class="home-page__search-service-option" type="button" data-service-option="Sprzątanie obiektów · Po remoncie (Mieszkań i domów)">Po remoncie (Mieszkań i domów)</button>
-              <button class="home-page__search-service-option" type="button" data-service-option="Sprzątanie obiektów · Biur i lokali użytkowych">Biur i lokali użytkowych</button>
+              <button class="home-page__search-service-option" type="button" data-service-option="Sprzątanie obiektów · Mieszkań i domów" data-service-type="homes">Mieszkań i domów</button>
+              <button class="home-page__search-service-option" type="button" data-service-option="Sprzątanie obiektów · Po remoncie (Mieszkań i domów)" data-service-type="homes-after-renovation">Po remoncie (Mieszkań i domów)</button>
+              <button class="home-page__search-service-option" type="button" data-service-option="Sprzątanie obiektów · Biur i lokali użytkowych" data-service-type="offices">Biur i lokali użytkowych</button>
             </div>
 
             <div class="home-page__search-service-column">
@@ -188,10 +188,10 @@
                 <img src="assets/icons/service-broom-2.png" alt="" aria-hidden="true">
                 <span>Mycie ciśnieniowe</span>
               </div>
-              <button class="home-page__search-service-option" type="button" data-service-option="Mycie ciśnieniowe · Kostki, chodników, tarasów">Kostki, chodników, tarasów</button>
-              <button class="home-page__search-service-option" type="button" data-service-option="Mycie ciśnieniowe · Elewacji zewnętrznych">Elewacji zewnętrznych</button>
-              <button class="home-page__search-service-option" type="button" data-service-option="Mycie ciśnieniowe · Dachów skośnych i płaskich">Dachów skośnych i płaskich</button>
-              <button class="home-page__search-service-option" type="button" data-service-option="Mycie ciśnieniowe · Paneli fotowoltaicznych">Paneli fotowoltaicznych</button>
+              <button class="home-page__search-service-option" type="button" data-service-option="Mycie ciśnieniowe · Kostki, chodników, tarasów" data-service-type="pressure-paving">Kostki, chodników, tarasów</button>
+              <button class="home-page__search-service-option" type="button" data-service-option="Mycie ciśnieniowe · Elewacji zewnętrznych" data-service-type="pressure-facades">Elewacji zewnętrznych</button>
+              <button class="home-page__search-service-option" type="button" data-service-option="Mycie ciśnieniowe · Dachów skośnych i płaskich" data-service-type="pressure-roofs">Dachów skośnych i płaskich</button>
+              <button class="home-page__search-service-option" type="button" data-service-option="Mycie ciśnieniowe · Paneli fotowoltaicznych" data-service-type="pressure-solar">Paneli fotowoltaicznych</button>
             </div>
 
             <div class="home-page__search-service-column">
@@ -199,22 +199,13 @@
                 <img src="assets/icons/service-broom-3.png" alt="" aria-hidden="true">
                 <span>Malowanie powierzchni</span>
               </div>
-              <button class="home-page__search-service-option" type="button" data-service-option="Malowanie powierzchni · Ścian i sufitów">Ścian i sufitów</button>
-              <button class="home-page__search-service-option" type="button" data-service-option="Malowanie powierzchni · Elewacji zewnętrznych">Elewacji zewnętrznych</button>
-              <button class="home-page__search-service-option" type="button" data-service-option="Malowanie powierzchni · Dachów blaszanych">Dachów blaszanych</button>
-              <button class="home-page__search-service-option" type="button" data-service-option="Malowanie powierzchni · Dachówek">Dachówek</button>
+              <button class="home-page__search-service-option" type="button" data-service-option="Malowanie powierzchni · Ścian i sufitów" data-service-type="painting-walls">Ścian i sufitów</button>
+              <button class="home-page__search-service-option" type="button" data-service-option="Malowanie powierzchni · Elewacji zewnętrznych" data-service-type="painting-facades">Elewacji zewnętrznych</button>
+              <button class="home-page__search-service-option" type="button" data-service-option="Malowanie powierzchni · Dachów blaszanych" data-service-type="painting-metal-roofs">Dachów blaszanych</button>
+              <button class="home-page__search-service-option" type="button" data-service-option="Malowanie powierzchni · Dachówek" data-service-type="painting-tiles">Dachówek</button>
             </div>
 
-            <div class="home-page__search-service-column">
-              <div class="home-page__search-service-heading">
-                <img src="assets/icons/service-broom-3.png" alt="" aria-hidden="true">
-                <span>Malowanie powierzchni</span>
-              </div>
-              <button class="home-page__search-service-option" type="button" data-service-option="Malowanie powierzchni · Ścian i sufitów">Ścian i sufitów</button>
-              <button class="home-page__search-service-option" type="button" data-service-option="Malowanie powierzchni · Elewacji zewnętrznych">Elewacji zewnętrznych</button>
-              <button class="home-page__search-service-option" type="button" data-service-option="Malowanie powierzchni · Dachów blaszanych">Dachów blaszanych</button>
-              <button class="home-page__search-service-option" type="button" data-service-option="Malowanie powierzchni · Dachówek">Dachówek</button>
-            </div>
+
           </div>
         </div>
 

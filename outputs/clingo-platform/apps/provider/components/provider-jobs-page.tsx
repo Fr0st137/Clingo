@@ -25,7 +25,11 @@ const capitalize = (value: string) => value.charAt(0).toLocaleUpperCase("pl-PL")
 function periodLabel(date: string, view: CalendarView) {
   const value = parseDay(date);
   if (view === "month") return capitalize(new Intl.DateTimeFormat("pl-PL", { month: "long", year: "numeric", timeZone: "UTC" }).format(value));
-  if (view === "day") return capitalize(new Intl.DateTimeFormat("pl-PL", { weekday: "long", day: "numeric", month: "short", timeZone: "UTC" }).format(value));
+  if (view === "day") {
+    const weekday = ["Nd", "Pn", "Wt", "Śr", "Cz", "Pt", "Sb"][value.getUTCDay()];
+    const month = value.toLocaleDateString("pl-PL", { month: "short", timeZone: "UTC" });
+    return `${weekday}, ${value.getUTCDate()} ${capitalize(month)}`;
+  }
   const days = calendarDates(date, "week");
   if (days[0].slice(0, 7) === days[6].slice(0, 7)) {
     const month = capitalize(new Intl.DateTimeFormat("pl-PL", { month: "long", timeZone: "UTC" }).format(parseDay(days[0])));
@@ -78,16 +82,43 @@ function MonthCalendar({ dates, month, jobs, today, onAdd, onEdit, onShowDay }: 
   );
 }
 
-function WeekAppointment({ job, onEdit }: { job: Job; onEdit: () => void }) {
+function calendarAxis(entries: Job[], defaultEnd: number) {
+  const first = entries.reduce((hour, job) => Math.min(hour, Math.floor(job.startMinute / 60)), 8);
+  const last = entries.reduce((hour, job) => Math.max(hour, Math.ceil((job.startMinute + job.durationMinutes) / 60)), defaultEnd);
+  return { first, last, hours: last - first, step: 58 * (defaultEnd - 8) / (last - first) };
+}
+
+function weekSlots(entries: Job[]) {
+  const sorted = [...entries].sort((a, b) => a.startMinute - b.startMinute || b.durationMinutes - a.durationMinutes || a.id.localeCompare(b.id));
+  const slots: { job: Job; lane: number; count: number }[] = [];
+  let ends: number[] = [];
+  let groupStart = 0;
+  function finishGroup() {
+    for (let i = groupStart; i < slots.length; i++) slots[i].count = ends.length;
+    groupStart = slots.length;
+    ends = [];
+  }
+  for (const job of sorted) {
+    if (ends.every(end => end <= job.startMinute)) finishGroup();
+    const free = ends.findIndex(end => end <= job.startMinute);
+    const lane = free < 0 ? ends.length : free;
+    ends[lane] = job.startMinute + job.durationMinutes;
+    slots.push({ job, lane, count: 1 });
+  }
+  finishGroup();
+  return slots;
+}
+
+function WeekAppointment({ job, axis, lane, count, onEdit }: { job: Job; axis: ReturnType<typeof calendarAxis>; lane: number; count: number; onEdit: () => void }) {
   const colors = useContext(CalendarColorsContext);
-  const rangeStart = Math.max(480, job.startMinute);
-  const rangeEnd = Math.min(1200, job.startMinute + job.durationMinutes);
+  const rangeStart = job.startMinute;
+  const rangeEnd = job.startMinute + job.durationMinutes;
   if (rangeEnd <= rangeStart) return null;
-  const top = 7 + (rangeStart - 480) * 58 / 60;
-  const height = Math.max(29, (rangeEnd - rangeStart) * 58 / 60);
+  const top = 7 + (rangeStart - axis.first * 60) * axis.step / 60;
+  const height = (rangeEnd - rangeStart) * axis.step / 60;
   const compact = job.durationMinutes <= 30 ? "30" : job.durationMinutes <= 45 ? "45" : job.durationMinutes <= 60 ? "60" : "";
   const muted = job.status === "completed";
-  return <button type="button" className={`calendar-appointment calendar-live-appointment${muted ? " is-muted" : ""}${job.status === "cancelled" ? " is-warning" : ""}${compact ? ` is-compact-${compact}` : ""}`} style={{ top, height, ...eventColorStyle(job, colors) }} onClick={onEdit} aria-label={`Szczegóły zamówienia: ${job.clientName}, ${timeLabel(job.startMinute)}–${timeLabel(job.startMinute + job.durationMinutes)}`}>
+  return <button type="button" className={`calendar-appointment calendar-live-appointment${muted ? " is-muted" : ""}${job.status === "cancelled" ? " is-warning" : ""}${compact ? ` is-compact-${compact}` : ""}`} style={{ top, height, ...(count > 1 ? { left: `calc(${100 * lane / count}% + 1px)`, right: `calc(${100 * (count - lane - 1) / count}% + 1px)` } : {}), ...eventColorStyle(job, colors) }} onClick={onEdit} aria-label={`Szczegóły zamówienia: ${job.clientName}, ${timeLabel(job.startMinute)}–${timeLabel(job.startMinute + job.durationMinutes)}`}>
     <span className="calendar-appointment-copy">
       <span className="calendar-appointment-time"><span>{timeLabel(job.startMinute)}</span><img className="calendar-appointment-arrow" src="/figma-assets/calendar/week/time-arrow.svg" alt="do" /><span>{timeLabel(job.startMinute + job.durationMinutes)}</span><span className="calendar-appointment-status"><img src={`/figma-assets/calendar/week/${muted ? "status-muted.svg" : "status.svg"}`} alt="" /></span></span>
       {compact !== "30" && <span className="calendar-appointment-client">{job.clientName}</span>}
@@ -97,31 +128,32 @@ function WeekAppointment({ job, onEdit }: { job: Job; onEdit: () => void }) {
 }
 
 function WeekCalendar({ dates, jobs, today, onEdit }: { dates: string[]; jobs: Job[]; today: string; onEdit: (job: Job) => void }) {
+  const axis = calendarAxis(jobs.filter(job => dates.includes(job.date)), 20);
   const dayNames = ["Pn.", "Wt.", "Śr.", "Czw.", "Pt.", "Sb.", "Nd."];
   const nowParts = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Warsaw", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date());
   const nowMinute = Number(nowParts.find(part => part.type === "hour")?.value ?? 0) * 60 + Number(nowParts.find(part => part.type === "minute")?.value ?? 0);
-  const showCurrentTime = dates.includes(today) && nowMinute >= 480 && nowMinute <= 1200;
+  const showCurrentTime = dates.includes(today) && nowMinute >= axis.first * 60 && nowMinute <= axis.last * 60;
   return <>
     <div className="week-day-headings" role="row">
       <div className="week-time-corner" aria-hidden="true" />
       {dates.map((day, index) => { const entries = jobs.filter(job => job.date === day); const isToday = day === today; return <div className={`week-day-heading${isToday ? " is-today" : ""}`} role="columnheader" key={day}><div><strong>{dayNames[index]} {Number(day.slice(8))}</strong>{isToday && <span>Dzisiaj</span>}</div><p>{entries.length ? weekOrderCountLabel(entries.length) : "Brak zleceń"}</p></div>; })}
     </div>
     <div className="week-time-grid" role="grid" aria-label={`Kalendarz tygodniowy: ${periodLabel(dates[0], "week")}`}>
-      <div className="week-hour-lines" aria-hidden="true">{Array.from({ length: 13 }, (_, index) => <div key={index} style={{ top: 7 + index * 58 }} />)}</div>
-      <div className="week-time-axis" aria-hidden="true">{Array.from({ length: 13 }, (_, index) => <span key={index} style={{ top: index * 58 }}>{String(index + 8).padStart(2, "0")}:00</span>)}</div>
-      {dates.map(day => <section className={`week-day-column${day === today ? " is-today" : ""}`} role="gridcell" key={day} aria-label={dateLabel(day)}>{jobs.filter(job => job.date === day).sort((a, b) => a.startMinute - b.startMinute || a.id.localeCompare(b.id)).map(job => <WeekAppointment job={job} onEdit={() => onEdit(job)} key={job.id} />)}</section>)}
-      {showCurrentTime && <img className="week-current-time" style={{ top: 7 + (nowMinute - 480) * 58 / 60 }} src="/figma-assets/calendar/week/current-time.svg" alt="Bieżąca godzina" />}
+      <div className="week-hour-lines" aria-hidden="true">{Array.from({ length: axis.hours + 1 }, (_, index) => <div key={index} style={{ top: 7 + index * axis.step }} />)}</div>
+      <div className="week-time-axis" aria-hidden="true">{Array.from({ length: axis.hours + 1 }, (_, index) => <span key={index} style={{ top: index * axis.step }}>{String(index + axis.first).padStart(2, "0")}:00</span>)}</div>
+      {dates.map(day => <section className={`week-day-column${day === today ? " is-today" : ""}`} role="gridcell" key={day} aria-label={dateLabel(day)}>{weekSlots(jobs.filter(job => job.date === day)).map(({ job, lane, count }) => <WeekAppointment job={job} axis={axis} lane={lane} count={count} onEdit={() => onEdit(job)} key={job.id} />)}</section>)}
+      {showCurrentTime && <img className="week-current-time" style={{ top: 7 + (nowMinute - axis.first * 60) * axis.step / 60 }} src="/figma-assets/calendar/week/current-time.svg" alt="Bieżąca godzina" />}
     </div>
   </>;
 }
 
-function DayAppointment({ job, onEdit }: { job: Job; onEdit: () => void }) {
+function DayAppointment({ job, axis, onEdit }: { job: Job; axis: ReturnType<typeof calendarAxis>; onEdit: () => void }) {
   const colors = useContext(CalendarColorsContext);
-  const rangeStart = Math.max(480, job.startMinute);
-  const rangeEnd = Math.min(1260, job.startMinute + job.durationMinutes);
+  const rangeStart = job.startMinute;
+  const rangeEnd = job.startMinute + job.durationMinutes;
   if (rangeEnd <= rangeStart) return null;
-  const top = 7 + (rangeStart - 480) * 58 / 60;
-  const height = Math.max(29, (rangeEnd - rangeStart) * 58 / 60);
+  const top = 7 + (rangeStart - axis.first * 60) * axis.step / 60;
+  const height = (rangeEnd - rangeStart) * axis.step / 60;
   const compact = height < 55;
   const muted = job.status === "completed";
   return <button type="button" className={`calendar-appointment calendar-live-appointment is-day${muted ? " is-day-muted" : ""}${job.status === "cancelled" ? " is-warning" : ""}${compact ? " is-day-compact" : ""}`} style={{ top, height, ...eventColorStyle(job, colors) }} onClick={onEdit} aria-label={`Szczegóły zamówienia: ${job.clientName}, ${timeLabel(job.startMinute)}–${timeLabel(job.startMinute + job.durationMinutes)}`}>
@@ -136,7 +168,8 @@ function DayAppointment({ job, onEdit }: { job: Job; onEdit: () => void }) {
 }
 
 function DayCalendar({ date, jobs, today, onEdit }: { date: string; jobs: Job[]; today: string; onEdit: (job: Job) => void }) {
-  const entries = jobs.filter(job => job.date === date && job.startMinute < 1260 && job.startMinute + job.durationMinutes > 480).sort((a, b) => a.startMinute - b.startMinute || b.durationMinutes - a.durationMinutes || a.id.localeCompare(b.id));
+  const entries = jobs.filter(job => job.date === date).sort((a, b) => a.startMinute - b.startMinute || b.durationMinutes - a.durationMinutes || a.id.localeCompare(b.id));
+  const axis = calendarAxis(entries, 21);
   const columns: Job[][] = [];
   const columnEnds: number[] = [];
   for (const job of entries) {
@@ -148,14 +181,14 @@ function DayCalendar({ date, jobs, today, onEdit }: { date: string; jobs: Job[];
   }
   const nowParts = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Warsaw", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date());
   const nowMinute = Number(nowParts.find(part => part.type === "hour")?.value ?? 0) * 60 + Number(nowParts.find(part => part.type === "minute")?.value ?? 0);
-  const showCurrentTime = date === today && nowMinute >= 480 && nowMinute <= 1260;
+  const showCurrentTime = date === today && nowMinute >= axis.first * 60 && nowMinute <= axis.last * 60;
   return <div className="day-time-grid" role="grid" aria-label={`Kalendarz dzienny: ${dateLabel(date)}`}>
-    <div className="day-time-lines" aria-hidden="true">{Array.from({ length: 53 }, (_, index) => <i className={index % 4 === 0 ? "is-hour" : ""} style={{ top: 7 + index * 14.5 }} key={index} />)}</div>
-    <div className="day-time-axis" aria-hidden="true">{Array.from({ length: 14 }, (_, index) => <span style={{ top: index * 58 }} key={index}>{String(index + 8).padStart(2, "0")}:00</span>)}</div>
+    <div className="day-time-lines" aria-hidden="true">{Array.from({ length: axis.hours * 4 + 1 }, (_, index) => <i className={index % 4 === 0 ? "is-hour" : ""} style={{ top: 7 + index * axis.step / 4 }} key={index} />)}</div>
+    <div className="day-time-axis" aria-hidden="true">{Array.from({ length: axis.hours + 1 }, (_, index) => <span style={{ top: index * axis.step }} key={index}>{String(index + axis.first).padStart(2, "0")}:00</span>)}</div>
     <div className="day-appointment-columns">
-      {columns.map((column, index) => <section className="day-appointment-column" role="gridcell" aria-label={`Kolumna ${index + 1}`} key={index}>{column.map(job => <DayAppointment job={job} onEdit={() => onEdit(job)} key={job.id} />)}</section>)}
+      {columns.map((column, index) => <section className="day-appointment-column" role="gridcell" aria-label={`Kolumna ${index + 1}`} key={index}>{column.map(job => <DayAppointment job={job} axis={axis} onEdit={() => onEdit(job)} key={job.id} />)}</section>)}
     </div>
-    {showCurrentTime && <img className="day-current-time" style={{ top: 7 + (nowMinute - 480) * 58 / 60 }} src="/figma-assets/calendar/day/current-time.svg" alt="Bieżąca godzina" />}
+    {showCurrentTime && <img className="day-current-time" style={{ top: 7 + (nowMinute - axis.first * 60) * axis.step / 60 }} src="/figma-assets/calendar/day/current-time.svg" alt="Bieżąca godzina" />}
   </div>;
 }
 
@@ -187,13 +220,13 @@ function JobsContent({ calendar, initialView = "month", history = false, initial
   const [date, setDate] = useState(warsawToday), [view, setView] = useState<CalendarView>(initialView);
   const [query, setQuery] = useState(""), [employee, setEmployee] = useState(""), [service, setService] = useState(""), [status, setStatus] = useState(history ? "history" : calendar ? "all" : "scheduled");
   const [editor, setEditor] = useState<{ job?: Job; date: string } | null>(null), [message, setMessage] = useState(""), [editError, setEditError] = useState("");
-  const opened = useRef(false);
+  const opened = useRef<string | null>(null);
   const [absenceOpen, setAbsenceOpen] = useState(false);
-  useEffect(() => { if (!resource.data || opened.current) return; opened.current = true; const id = initialEditId ?? new URLSearchParams(window.location.search).get("edit"); if (id) { const job = resource.data.find(row => row.id === id); if (job) setEditor({ job, date: job.date }); else setEditError("Nie znaleziono zlecenia w Twojej działalności."); } }, [resource.data, initialEditId]);
+  useEffect(() => { if (!resource.data) return; const id = initialEditId ?? new URLSearchParams(window.location.search).get("edit"); if (!id || opened.current === id) return; opened.current = id; const job = resource.data.find(row => row.id === id); if (job) { setEditError(""); setEditor({ job, date: job.date }); } else setEditError("Nie znaleziono zlecenia w Twojej działalności."); }, [resource.data, initialEditId]);
   const jobs = resource.data ?? [];
   const employees = Array.from(new Map(jobs.flatMap(job => job.employees?.length ? job.employees.map(row => [row.id, row.name] as const) : job.employeeId ? [[job.employeeId, job.employeeName] as const] : [])).entries()).sort((a, b) => a[1].localeCompare(b[1], "pl"));
   const services = Array.from(new Set(jobs.map(job => job.serviceTitle))).sort((a, b) => a.localeCompare(b, "pl"));
-  const filtered = jobs.filter(job => (status === "all" || status === "history" && job.status !== "scheduled" || status === "visible" && job.status !== "cancelled" || status === job.status) && (!employee || employee === "unassigned" && !job.employeeId || job.employeeIds?.includes(employee) || job.employeeId === employee) && (!service || job.serviceTitle === service) && normalized(`${job.clientName} ${job.serviceTitle} ${job.address} ${job.employeeName}`).includes(normalized(query.trim())));
+  const filtered = jobs.filter(job => (!calendar || job.status !== "cancelled" && !job.releasedByCompletion) && (status === "all" || status === "history" && job.status !== "scheduled" || status === "visible" && job.status !== "cancelled" || status === job.status) && (!employee || employee === "unassigned" && !job.employeeId || job.employeeIds?.includes(employee) || job.employeeId === employee) && (!service || job.serviceTitle === service) && normalized(`${job.clientName} ${job.serviceTitle} ${job.address} ${job.employeeName}`).includes(normalized(query.trim())));
   const dates = calendar ? calendarDates(date, view) : Array.from(new Set(filtered.map(job => job.date))).sort((a, b) => history ? b.localeCompare(a) : a.localeCompare(b));
   function merge(job: Job) { resource.setData(previous => [...(previous ?? []).filter(row => row.id !== job.id), job].sort((a, b) => a.date.localeCompare(b.date) || a.startMinute - b.startMinute || a.id.localeCompare(b.id))); }
   const title = history ? "Historia zleceń" : "Zlecenia";
@@ -202,11 +235,11 @@ function JobsContent({ calendar, initialView = "month", history = false, initial
   if (resource.loading || resource.error) return <div className="provider-state" role={resource.error ? "alert" : "status"}>{resource.loading ? "Wczytywanie zleceń…" : <><p>{resource.error}</p><button className="settings-button" onClick={resource.reload}>Spróbuj ponownie</button></>}</div>;
 
   if (calendar) return <CalendarColorsContext.Provider value={eventColors}><section className={`${view === "week" ? "calendar-week-content" : view === "day" ? "calendar-day-content" : "calendar-content"} jobs-calendar-live`}>
-    <ProviderCalendarToolbar view={view} periodLabel={periodLabel(date, view)} services={services} service={service} onViewChange={setView} onPrevious={() => setDate(shiftCalendar(date, view, -1))} onNext={() => setDate(shiftCalendar(date, view, 1))} onServiceChange={setService} onAdd={() => { setMessage(""); setEditor({ date }); }} onAbsence={() => setAbsenceOpen(true)} defaultView={preferences.view} colors={preferences.colors} onDefaultView={view => { savePreferences({ ...preferences, view }); setView(view); }} onColor={(category, color) => savePreferences({ ...preferences, colors: { ...preferences.colors, [category]: color } })} />
+    <ProviderCalendarToolbar date={date} onDateChange={setDate} view={view} periodLabel={periodLabel(date, view)} services={services} service={service} onViewChange={setView} onPrevious={() => setDate(shiftCalendar(date, view, -1))} onNext={() => setDate(shiftCalendar(date, view, 1))} onServiceChange={setService} onAdd={() => { setMessage(""); setEditor({ date }); }} onAbsence={() => setAbsenceOpen(true)} defaultView={preferences.view} colors={preferences.colors} onDefaultView={view => { savePreferences({ ...preferences, view }); setView(view); }} onColor={(category, color) => savePreferences({ ...preferences, colors: { ...preferences.colors, [category]: color } })} />
     {view === "month" ? <MonthCalendar dates={dates} month={date} jobs={filtered} today={warsawToday()} onAdd={day => setEditor({ date: day })} onEdit={openEditor} onShowDay={day => { setDate(day); setView("day"); }} /> : view === "week" ? <WeekCalendar dates={dates} jobs={filtered} today={warsawToday()} onEdit={openEditor} /> : <DayCalendar date={date} jobs={filtered} today={warsawToday()} onEdit={openEditor} />}
     {message && <p role="status" className="sr-only">{message}</p>}{editError && <p role="alert" className="provider-feedback is-error calendar-error">{editError}</p>}
     {absenceOpen && <ProviderAbsenceDialog date={date} onClose={() => setAbsenceOpen(false)} />}
-    {editor && <ProviderJobEditor job={editor.job} date={editor.date} onClose={() => setEditor(null)} onReloaded={merge} onSaved={job => { merge(job); setEditor(null); setDate(job.date); setStatus("all"); setService(""); setMessage("Zlecenie zostało zapisane."); }} />}
+    {editor && <ProviderJobEditor key={editor.job?.id ?? "new"} job={editor.job} date={editor.date} onClose={() => setEditor(null)} onReloaded={merge} onSaved={job => { merge(job); setEditor(null); setDate(job.date); setStatus("all"); setService(""); setMessage("Zlecenie zostało zapisane."); }} />}
   </section></CalendarColorsContext.Provider>;
 
   return <section className="jobs-live"><div className="jobs-heading"><h1>{title}</h1><div><Link className="settings-button" href={history ? "/orders" : "/orders/history"}>{history ? "Zaplanowane zlecenia" : "Historia"}</Link><button className="employee-save-button" onClick={() => { setMessage(""); setEditor({ date }); }}>Dodaj zlecenie</button></div></div>
@@ -216,7 +249,7 @@ function JobsContent({ calendar, initialView = "month", history = false, initial
     <p className="team-help" aria-live="polite">Zlecenia w widoku: {filtered.length}. Terminy według czasu polskiego.</p>
     <div className="jobs-days">{dates.map(day => { const entries = filtered.filter(job => job.date === day); return <section className={`jobs-day${day === warsawToday() ? " is-today" : ""}`} key={day} aria-label={dateLabel(day)}><div className="jobs-day-heading"><h2>{dateLabel(day)}</h2></div>{entries.map(job => <JobCard key={job.id} job={job} edit={() => openEditor(job)} />)}</section>; })}</div>
     {!dates.length && <div className="provider-state">Brak zleceń dla wybranych filtrów.</div>}
-    {editor && <ProviderJobEditor job={editor.job} date={editor.date} onClose={() => setEditor(null)} onReloaded={merge} onSaved={job => { merge(job); setEditor(null); setQuery(""); setEmployee(""); setDate(job.date); setStatus(job.status); setMessage("Zlecenie zostało zapisane."); }} />}
+    {editor && <ProviderJobEditor key={editor.job?.id ?? "new"} job={editor.job} date={editor.date} onClose={() => setEditor(null)} onReloaded={merge} onSaved={job => { merge(job); setEditor(null); setQuery(""); setEmployee(""); setDate(job.date); setStatus(job.status); setMessage("Zlecenie zostało zapisane."); }} />}
   </section>;
 }
 

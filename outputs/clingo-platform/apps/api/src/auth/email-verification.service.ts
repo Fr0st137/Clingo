@@ -12,6 +12,10 @@ export const verificationCodeHash = (token: string, code: string) => createHmac(
 const code = () => String(randomInt(10000)).padStart(4, "0");
 const expired = () => new UnauthorizedException("Sesja aktywacji wygasła. Zaloguj się ponownie, aby otrzymać nowy kod.");
 
+export function emailVerificationEnabled() {
+  return process.env.NODE_ENV === "production" || process.env.CLINGO_SKIP_EMAIL_VERIFICATION !== "true";
+}
+
 @Injectable()
 export class EmailVerificationService {
   constructor(private readonly db: DataSource, private readonly mail: EmailService, private readonly limits: RateLimitService) {}
@@ -34,6 +38,7 @@ export class EmailVerificationService {
     return this.view(token, user, row);
   }
   private async withChallenge<T>(value: unknown, action: (manager: EntityManager, user: UserEntity, row: EmailVerificationEntity, token: string) => Promise<T>) {
+    if (!emailVerificationEnabled()) throw new UnauthorizedException("Zaloguj się adresem e-mail i hasłem.");
     const token = this.token(value), tokenHash = this.hash(token);
     const initial = await this.db.manager.findOneBy(EmailVerificationEntity, { tokenHash });
     if (!initial) throw expired();

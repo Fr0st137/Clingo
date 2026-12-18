@@ -1,5 +1,6 @@
 "use client";
 
+import { TimePicker } from "../../../shared/time-picker";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { TeamState, useEmployees } from "./provider-team-data";
 import { initials } from "../lib/provider-client";
@@ -14,7 +15,7 @@ function DateTimeFields({ label, day, time, onDay, onTime }: { label: string; da
     <h3>{label}</h3>
     <div className="absence-datetime">
       <label className="absence-control absence-date"><span>{dateLabel(day)}</span><img src={asset("calendar.svg")} alt="" /><input aria-label={`${label} — data`} type="date" required value={day} onChange={event => onDay(event.target.value)} onClick={event => event.currentTarget.showPicker?.()} /></label>
-      <label className="absence-control absence-time"><span>{time || "Godzina"}</span><img src={asset("clock.svg")} alt="" /><input aria-label={`${label} — godzina`} type="time" required step={900} value={time} onChange={event => onTime(event.target.value)} onClick={event => event.currentTarget.showPicker?.()} /></label>
+      <TimePicker label={`${label} — godzina`} value={time} onChange={onTime} required quarterOnly className="absence-time" />
     </div>
   </div>;
 }

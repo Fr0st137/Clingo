@@ -1,5 +1,5 @@
 import type { Employee } from "./provider-client";
-import { analyzeJobs, employeeKey, employeeLabel, rangeDays, type AnalyticsFilters } from "./provider-analytics";
+import { analyzeJobs, jobHasEmployee, employeeLabel, rangeDays, type AnalyticsFilters } from "./provider-analytics";
 import type { Job } from "./provider-jobs";
 import { parseDay, shiftDate } from "./provider-schedule";
 
@@ -36,7 +36,7 @@ export function scheduleUsage(jobs: Job[], employees: Employee[], absences: Anal
     const day = (parseDay(date).getUTCDay() + 6) % 7;
     for (const employee of employees) {
       const work = available(employee, date, absences);
-      const booked = intersection(work, union(jobs.filter(job => (job.employeeIds?.includes(employee.id) || job.employeeId === employee.id) && job.date === date && job.status !== "cancelled").map(job => [job.startMinute, job.startMinute + job.durationMinutes])));
+      const booked = intersection(work, union(jobs.filter(job => job.date === date && job.status !== "cancelled" && !job.releasedByCompletion && jobHasEmployee(job, employee.id)).map(job => [job.startMinute, job.startMinute + job.durationMinutes])));
       const stats = staff.get(employee.id) ?? { available: 0, booked: 0 };
       stats.available += duration(work); stats.booked += duration(booked); staff.set(employee.id, stats);
       totalAvailable += duration(work); totalBooked += duration(booked);
@@ -76,7 +76,7 @@ export function dashboardAnalytics(jobs: Job[], filters: AnalyticsFilters, emplo
   const staffIds = Array.from(new Set([...selectedStaff.map(employee => employee.id), ...report.employees.map(row => row.id)]));
   const staff = staffIds.map(id => {
     const data = report.employees.find(row => row.id === id);
-    const bookings = report.current.filter(job => employeeKey(job) === id);
+    const bookings = report.current.filter(job => jobHasEmployee(job, id));
     const work = usage.staff.get(id);
     return { id, name: selectedStaff.find(employee => employee.id === id)?.name ?? data?.name ?? employeeLabel(bookings[0]), value: data?.value ?? 0, count: data?.count ?? 0, hours: data?.hours ?? 0, utilization: work?.available ? work.booked / work.available * 100 : null, previousValue: previousReport.employees.find(row => row.id === id)?.value ?? 0 };
   }).sort((a, b) => b.value - a.value || a.name.localeCompare(b.name, "pl"));

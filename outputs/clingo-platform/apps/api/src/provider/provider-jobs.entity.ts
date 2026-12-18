@@ -24,6 +24,7 @@ export class ProviderJobEntity {
   @Column({ name: "price_minor", type: "integer" }) priceMinor!: number;
   @Column({ type: "varchar", length: 20 }) status!: "scheduled" | "completed" | "cancelled";
   @Column({ type: "varchar", length: 2000 }) notes!: string;
+  @Column({ name: "order_details", type: "jsonb", nullable: true }) orderDetails!: import("./manual-order-details").ManualOrderDetails | null;
   @Column({ name: "client_name", type: "varchar", length: 180 }) clientName!: string;
   @Column({ name: "client_phone", type: "varchar", length: 40 }) clientPhone!: string;
   @Column({ name: "client_email", type: "varchar", length: 320 }) clientEmail!: string;

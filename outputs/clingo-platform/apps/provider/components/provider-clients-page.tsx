@@ -1,7 +1,8 @@
 "use client";
 
-import Link from "next/link";
+import { ClientChatPopup } from "./provider-chat-page";
 import { jobStatuses, timeLabel, type Job } from "../lib/provider-jobs";
+import { clientJobs } from "../lib/provider-clients";
 import { offerPrice } from "../lib/provider-offers";
 import { useEffect, useState, type FormEvent } from "react";
 import { ApiError, initials, normalized, providerApi } from "../lib/provider-client";
@@ -13,7 +14,7 @@ import { useProvider } from "./provider-session";
 import { SettingsInput, useSettingsResource, useUnsavedSettings } from "./provider-settings-state";
 
 type ClientDraft = { name: string; email: string; phone: string; street: string; postalCode: string; city: string; notes: string };
-type Client = ClientDraft & { id: string; revision: number };
+type Client = ClientDraft & { canChat: boolean; id: string; revision: number };
 const emptyClient = (): ClientDraft => ({ name: "", email: "", phone: "", street: "", postalCode: "", city: "", notes: "" });
 const draftOf = (client: Client): ClientDraft => ({ name: client.name, email: client.email, phone: client.phone, street: client.street, postalCode: client.postalCode, city: client.city, notes: client.notes });
 
@@ -70,9 +71,6 @@ function ClientEditor({ client, onClose, onSaved, onReloaded }: { client: Client
 
 const clientAsset = (name: string) => `/figma-assets/clients/${name}`;
 
-function clientJobs(jobs: Job[], client: Client) {
-  return jobs.filter(job => job.clientId === client.id || (job.source === "booking" && !!client.email && job.clientEmail.toLowerCase() === client.email.toLowerCase()));
-}
 function ClientStatistics({ jobs, loading, error }: { jobs: Job[]; loading: boolean; error: string }) {
   const completed = jobs.filter(job => job.status === "completed");
   const latest = completed.map(job => job.date).sort().at(-1);
@@ -115,6 +113,7 @@ function ClientsContent() {
   const jobsResource = useSettingsResource<Job[]>("jobs");
   const context = useProvider();
   const [search, setSearch] = useState("");
+  const [chatClientId, setChatClientId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editor, setEditor] = useState<{ client: Client | null } | null>(null);
   const [jobEditor, setJobEditor] = useState<{ job?: Job; clientId: string } | null>(null);
@@ -124,7 +123,10 @@ function ClientsContent() {
   const filtered = clients.filter(client => normalized([client.name, client.email, client.phone, client.street, client.postalCode, client.city].join(" ")).includes(query) || (/^[+\d ()-]+$/.test(query) && client.phone.replace(/\D/g, "").includes(query.replace(/\D/g, "")) && /\d/.test(query)));
   const selected = filtered.find(client => client.id === selectedId) ?? filtered[0];
   const jobs = selected ? clientJobs(jobsResource.data ?? [], selected) : [];
-  const fromClingo = jobs.some(job => job.source === "booking");
+  const booking = jobs.find(job => job.source === "booking" && job.bookingId);
+  const contactPath = selected?.canChat ? "clients/" + encodeURIComponent(selected.id)
+    : booking?.bookingId ? `orders/${encodeURIComponent(booking.bookingId)}/visits/${encodeURIComponent(booking.sessionId ?? String(booking.sessionIndex ?? 1))}` : "";
+  const fromClingo = selected?.canChat || jobs.some(job => job.source === "booking");
   useEffect(() => { if (selected?.id) setSelectedId(selected.id); }, [selected?.id]);
   function merge(client: Client) {
     resource.setData(previous => [...(previous ?? []).filter(row => row.id !== client.id), client].sort((a, b) => a.name.localeCompare(b.name, "pl") || a.id.localeCompare(b.id)));
@@ -144,7 +146,7 @@ function ClientsContent() {
         <section className="client-profile-card" aria-label={`Dane klienta: ${selected.name}`} data-figma-node="4033:7928">
           <div className="client-profile-top"><div className="client-profile-side"><button type="button" className="client-round-action client-edit-action" aria-label="Edytuj klienta" onClick={() => { setMessage(""); setEditor({ client: selected }); }}><img src={clientAsset("pencil-design.svg")} alt="" /></button></div><span className="client-profile-avatar" aria-hidden="true">{initials(selected.name)}</span><div className="client-profile-side is-right"><button type="button" className="client-round-action" aria-label="Dodaj zlecenie dla klienta" onClick={() => setJobEditor({ clientId: selected.id })}><img src={clientAsset("calendar-add-design.svg")} alt="" /></button>{fromClingo && <span className="clingo-client-badge">Klient z Clingo<span><img src={clientAsset("clingo-favicon-design.png")} width={17} height={17} alt="Clingo" /></span></span>}</div></div>
           <h2>{selected.name}</h2>
-          <div className="client-contact-row"><button type="button" className="client-round-action client-chat-action" aria-label="Wiadomość do klienta — funkcja niedostępna" title="Wiadomości do klientów nie są jeszcze dostępne." disabled><img src={clientAsset("chat-design.svg")} alt="" /></button>{selected.phone && <a className="client-contact" href={`tel:${selected.phone.replace(/[^+\d]/g, "")}`}>{selected.phone}</a>}{selected.email && <a className="client-contact" href={`mailto:${selected.email}`}>{selected.email}</a>}{!selected.email && !selected.phone && <p>Brak danych kontaktowych.</p>}</div>
+          <div className="client-contact-row"><button type="button" disabled={!contactPath} title={contactPath ? "Otwórz rozmowę" : "Klient bez powiązanego konta Clingo"} className="client-round-action client-chat-action" aria-label="Otwórz rozmowę z klientem" onClick={() => setChatClientId(selected.id)}><img src={clientAsset("chat-design.svg")} alt="" /></button>{selected.phone && <a className="client-contact" href={`tel:${selected.phone.replace(/[^+\d]/g, "")}`}>{selected.phone}</a>}{selected.email && <a className="client-contact" href={`mailto:${selected.email}`}>{selected.email}</a>}{!selected.email && !selected.phone && <p>Brak danych kontaktowych.</p>}</div>
           <ClientStatistics jobs={jobs} loading={jobsResource.loading} error={jobsResource.error} />
           <div className="client-section-heading"><h3>Informacje o kliencie</h3><button type="button" className="client-small-add" onClick={() => setEditor({ client: selected })}>Dodaj<img src={clientAsset("plus-design.svg")} alt="" /></button></div>
           {selected.notes && <article className="client-note"><div><strong>Notatki o kliencie</strong><button type="button" className="client-note-options" aria-label="Edytuj notatki o kliencie" onClick={() => setEditor({ client: selected })}><img src={clientAsset("note-options-design.svg")} alt="" /></button></div><p>{selected.notes}</p></article>}
@@ -154,6 +156,7 @@ function ClientsContent() {
         <ClientOrders key={selected.id} jobs={jobs} loading={jobsResource.loading} error={jobsResource.error} reload={jobsResource.reload} openJob={job => setJobEditor({ job, clientId: selected.id })} />
       </> : <><section className="client-profile-card clients-no-selection"><h2>{clients.length ? "Nie znaleziono klienta" : "Twoja kartoteka klientów"}</h2><p>{clients.length ? "Wyszukaj klienta po nazwie, kontakcie lub adresie." : "Dodaj dane kontaktowe, adres i notatki, aby mieć je w jednym miejscu."}</p></section><ClientOrders jobs={[]} loading={false} error="" reload={jobsResource.reload} openJob={() => {}} /></>}
     </div>
+    {selected && contactPath && chatClientId === selected.id && <ClientChatPopup key={selected.id} contactPath={contactPath} name={selected.name} onClose={() => setChatClientId(null)} />}
     {editor && <ClientEditor client={editor.client} onClose={() => setEditor(null)} onReloaded={merge} onSaved={client => { merge(client); setSelectedId(client.id); setSearch(""); setEditor(null); setMessage("Dane klienta zostały zapisane."); }} />}
     {jobEditor && <ProviderJobEditor job={jobEditor.job} clientId={jobEditor.clientId} date={warsawToday()} onClose={() => setJobEditor(null)} onReloaded={jobsResource.reload} onSaved={() => { setJobEditor(null); jobsResource.reload(); setMessage("Zlecenie zostało zapisane."); }} />}
   </>;

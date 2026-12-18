@@ -39,7 +39,7 @@ export function manualProjectPricing(configuration: ManualProjectConfiguration, 
   if (discount.mode === "percent") {
     const percent = Number(discount.value.replace(",", "."));
     if (!/^\d{1,3}(?:[.,]\d{1,2})?$/.test(discount.value) || percent < 0 || percent > 100) throw new Error("Podaj rabat od 0 do 100%.");
-    discountMinor = Math.round(subtotal * percent / 100);
+    discountMinor = Math.round(subtotal * Math.round(percent * 100) / 10000);
   } else discountMinor = manualMoney(discount.value);
   if (subtotal > 10000000 || discountMinor >= subtotal) throw new Error("Suma zamówienia po rabacie musi wynosić od 0,01 do 100 000 zł.");
   const fixedWorkMinutes = extras.reduce((sum, row) => sum + (row.billingUnit === "halfHour" ? 30 : 0) * row.quantity, 0) * tier.workers;

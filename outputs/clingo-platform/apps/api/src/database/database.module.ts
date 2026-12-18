@@ -1,3 +1,5 @@
+import { ContactChat1796083200001 } from "./migrations/1796083200001-contact-chat";
+import { MessageThreads1796083200000 } from "./migrations/1796083200000-message-threads";
 import { EmailVerificationEntity } from "../auth/email-verification.entity";
 import { BookingPhotoEntity } from "../dashboard/booking-photo.entity";
 import { ProviderJobEntity } from "../provider/provider-jobs.entity";
@@ -58,6 +60,8 @@ import { ProviderProjectPhotoEntity } from "../provider/provider-project-photo.e
           SettingsSectionEntity,
           UserEntity
         ],
+        migrations: [MessageThreads1796083200000, ContactChat1796083200001],
+        migrationsRun: true,
         synchronize: config.get<string>("TYPEORM_SYNC", "false") === "true",
         logging: config.get<string>("TYPEORM_LOGGING", "false") === "true"
       })

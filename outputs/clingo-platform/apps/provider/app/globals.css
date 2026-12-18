@@ -225,13 +225,15 @@ img { display: block; }
 .header-icon > span { position: absolute; top: -5px; left: 24px; display: grid; place-items: center; min-width: 17px; height: 17px; padding: 0 5px; border-radius: 20px; background: #d13239; color: #fff; font-size: 12px; font-weight: 500; }
 
 .calendar-content { width: 100%; height: 835px; margin-top: 10px; }
-.calendar-toolbar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; width: 100%; height: 61px; padding: 12px 15px; border: 1px solid #e5e7eb; border-bottom: 0; border-radius: 15px 15px 0 0; background: #fff; box-shadow: 0 4px 7px rgba(0,0,0,.04); }
+.calendar-toolbar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; width: 100%; height: 61px; padding: 7px 15px; border: 1px solid #e5e7eb; border-bottom: 0; border-radius: 15px 15px 0 0; background: #fff; box-shadow: 0 4px 7px rgba(0,0,0,.04); }
 .view-switcher { display: flex; width: max-content; padding: 4px; border-radius: 99px; background: var(--soft); }
 .view-switcher span, .view-switcher a { display: grid; place-items: center; width: 90px; height: 29px; border-radius: 99px; color: inherit; text-decoration: none; }
 .view-switcher a:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .view-switcher .is-active { background: #fff; color: var(--blue); box-shadow: 0 1px 3px rgba(0,0,0,.06); }
 .month-switcher { display: flex; align-items: center; gap: 10px; }
-.month-switcher strong { display: grid; place-items: center; width: 179px; height: 37px; border-radius: 10px; background: var(--soft); font-size: 14px; font-weight: 500; }
+.month-switcher .calendar-period-trigger { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 179px; height: 45px; padding: 0; border: 1px solid transparent; border-radius: 14px; background: var(--soft); color: var(--ink); font-size: 16px; line-height: 21px; font-weight: 500; }
+.month-switcher .calendar-period-hours { color: var(--muted); font-size: 12px; line-height: 16px; }
+.month-switcher .calendar-period-trigger:is(:active, [aria-expanded="true"]) { background: #dee4ea; }
 .month-arrow { display: grid; place-items: center; width: 37px; height: 37px; border-radius: 10px; background: var(--soft); }
 .month-arrow img { width: 18px; height: 16px; }
 .month-arrow.is-previous img { transform: rotate(90deg); }
@@ -268,39 +270,54 @@ img { display: block; }
 .calendar-event.is-warning { border-color: #b99872; background: #f2e9dc; color: #6d4c2e; }
 .more-events { display: grid; place-items: center; height: 24px; border: 1px solid #e2e8f0; border-radius: 8px; background: #f1f5f9; color: #475569; font-size: 12px; font-weight: 500; white-space: nowrap; }
 
-.chat-content { display: grid; grid-template-columns: minmax(0, 1183px) 345px; gap: 20px; width: 100%; height: 835px; margin-top: 10px; overflow: hidden; }
-.conversation-panel { display: grid; grid-template-rows: 60px 698px 77px; min-width: 0; height: 835px; overflow: hidden; border-radius: 15px 15px 20px 20px; background: rgba(255,255,255,.96); box-shadow: 0 4px 14px rgba(0,0,0,.04); }
-.conversation-header { display: flex; align-items: center; gap: 10px; height: 60px; padding: 10px; border-bottom: 1px solid #edf1f5; }
-.conversation-header img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; }
-.conversation-header strong { font-size: 14px; font-weight: 500; }
-.messages-viewport { position: relative; display: flex; min-height: 0; overflow: hidden; }
-.messages-list { display: flex; flex: 1; flex-direction: column; gap: 10px; padding: 0 15px; transform: translateY(-100px); }
+.provider-live-screen[data-figma-node="2173:2149"] .provider-workspace { padding-bottom: 10px; }
+.chat-content { display: grid; grid-template-columns: minmax(0, 1fr) clamp(220px, 22.3%, 460px); gap: 20px; width: 100%; height: max(440px, calc(100dvh - 76px)); margin-top: 10px; }
+.conversation-panel { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-width: 0; min-height: 0; overflow: hidden; border: 1px solid #e5e7eb; border-radius: 20px; background: #fff; box-shadow: 0 4px 14px rgba(0,0,0,.04); }
+.conversation-header { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-bottom: 1px solid #dfe4ea; }
+.conversation-header img { width: 40px; height: 40px; flex: 0 0 40px; border-radius: 50%; object-fit: cover; }
+.conversation-header strong { min-width: 0; overflow: hidden; font-size: 15px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.messages-list { display: flex; min-height: 0; flex-direction: column; gap: 10px; padding: 0 15px; overflow-y: auto; overflow-anchor: none; }
+.messages-list, .conversation-cards { scrollbar-width: thin; scrollbar-color: #7c8691 #f8f9fa; }
 .message-row { display: flex; width: 100%; flex: 0 0 auto; align-items: flex-start; }
 .message-row.is-client { justify-content: flex-start; gap: 10px; }
 .message-row.is-provider { justify-content: flex-end; }
-.message-row > img { width: 30px; height: 30px; margin-top: 2px; border-radius: 50%; object-fit: cover; }
-.message-row p { width: 548px; min-height: 36px; margin: 0; padding: 10px; border-radius: 14px; font-size: 12px; line-height: 16px; white-space: pre-line; }
-.message-row.is-client p { background: #eef1f4; }
-.message-row.is-provider p { width: 588px; background: #2c95e6; color: #fff; }
-.chat-scrollbar { display: flex; width: 17px; height: 100%; flex: 0 0 17px; align-items: flex-end; justify-content: center; padding: 15px 4px; }
-.chat-scrollbar i { width: 8px; height: 270px; border-radius: 15px; background: #7c8691; }
-.message-composer { display: grid; grid-template-columns: 22px minmax(0, 1fr) 22px; gap: 20px; align-items: center; padding: 20px; border-top: 1px solid #edf1f5; }
-.message-composer > img { width: 22px; height: 22px; }
-.message-input { display: flex; align-items: center; justify-content: space-between; height: 37px; padding: 0 10px; border: 1px solid #ced4da; border-radius: 30px; color: #7c8691; font-size: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.04); }
-.message-input img { width: 16px; height: 16px; }
-.conversation-list { display: flex; height: 835px; flex-direction: column; overflow: hidden; }
-.conversation-search { display: flex; flex: 0 0 35px; align-items: center; gap: 10px; width: 345px; height: 35px; padding: 8px 10px; border: 1px solid #ced4da; border-radius: 30px; background: #fff; color: #7c8691; box-shadow: 0 4px 14px rgba(0,0,0,.04); }
-.conversation-search img { width: 14px; height: 14px; }
-.conversation-list-body { display: flex; min-height: 0; flex: 1; gap: 15px; padding-top: 10px; overflow: hidden; }
-.conversation-cards { display: flex; width: 314px; flex: 0 0 314px; flex-direction: column; gap: 10px; overflow: hidden; }
-.conversation-card { display: flex; width: 314px; height: 70px; flex: 0 0 70px; align-items: center; gap: 10px; padding: 10px; overflow: hidden; border: 1px solid #e5e7eb; border-radius: 20px; background: rgba(255,255,255,.9); box-shadow: 0 4px 14px rgba(0,0,0,.04); }
+.message-row > img { width: 30px; height: 30px; flex: 0 0 30px; border-radius: 50%; object-fit: cover; }
+.message-row p { width: calc(52% - 40px); min-width: 0; margin: 0; padding: 10px; border-radius: 20px; font-size: 14px; line-height: 1.15; white-space: pre-wrap; overflow-wrap: anywhere; }
+.message-row.is-client p { background: #eceff1; }
+.message-row.is-provider p { width: 52%; background: linear-gradient(175deg, #1481df, #3594df); color: #fff; }
+.message-composer { display: grid; grid-template-columns: 22px minmax(0, 1fr) 22px; gap: 20px; align-items: center; padding: 20px; }
+.composer-icon { display: grid; place-items: center; padding: 0; border: 0; background: transparent; }
+.composer-icon img { display: block; width: 22px; height: 22px; }
+.chat-content .composer-icon:disabled { opacity: .7; }
+.message-input { display: flex; align-items: center; gap: 8px; height: 37px; padding: 0 10px; border: 1px solid #d9d9d9; border-radius: 30px; }
+.message-input .composer-icon img { width: 16px; height: 16px; }
+.conversation-list { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 10px; min-width: 0; min-height: 0; }
+.conversation-search { display: flex; align-items: center; gap: 10px; height: 35px; padding: 0 10px; border: 1px solid #ced4da; border-radius: 30px; background: #fff; box-shadow: 0 4px 14px rgba(0,0,0,.04); }
+.conversation-search img { width: 15px; height: 15px; flex: 0 0 15px; }
+.chat-content :is(.conversation-search, .message-input) input { flex: 1; min-width: 0; width: 100%; height: 100%; padding: 0; border: 0; outline: none; background: transparent; color: var(--ink); font: inherit; }
+.chat-content input::placeholder { color: var(--muted); opacity: 1; }
+.chat-content :is(.conversation-search, .message-input):focus-within { border-color: var(--blue); }
+.chat-content :is(.conversation-search, .message-input) input:focus-visible { outline: none; }
+.conversation-cards { display: flex; min-height: 0; flex-direction: column; gap: 9px; padding: 0 14px 2px 0; overflow-y: auto; }
+.conversation-card { display: flex; width: 100%; min-height: 70px; flex: 0 0 auto; align-items: center; gap: 10px; padding: 10px; border: 1px solid #dfe4ea; border-radius: 20px; background: #fff; color: var(--ink); text-align: left; box-shadow: 0 4px 14px rgba(0,0,0,.04); }
+.chat-content .conversation-card:focus-visible { outline-offset: -3px; }
 .conversation-card > img { width: 45px; height: 45px; flex: 0 0 45px; border-radius: 50%; object-fit: cover; }
-.conversation-card > div { min-width: 0; overflow: hidden; }
-.conversation-card strong { display: block; margin-bottom: 5px; overflow: hidden; font-size: 14px; font-weight: 500; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
-.conversation-card p { margin: 0; overflow: hidden; color: #7c8691; font-size: 12px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
-.conversation-card b { font-weight: 700; }
-.list-scrollbar { display: flex; width: 16px; height: 100%; flex: 0 0 16px; align-items: flex-start; justify-content: center; padding: 18px 2px 3px; border-radius: 30px; background: rgba(255,255,255,.6); }
-.list-scrollbar i { width: 8px; height: 150px; border-radius: 15px; background: #7c8691; }
+.conversation-card-copy { min-width: 0; flex: 1; }
+.conversation-card strong { display: block; margin-bottom: 4px; font-size: 14px; font-weight: 500; }
+.conversation-card strong, .conversation-preview > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conversation-preview { display: flex; gap: 4px; color: var(--muted); font-size: 12px; line-height: 16px; }
+.conversation-preview time { flex: 0 0 auto; white-space: nowrap; }
+.conversation-unread { display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--blue); vertical-align: middle; }
+.chat-state { margin: 12px 0; font-size: 14px; }
+
+@media (max-width: 700px) {
+  .chat-content { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(440px, 1fr) minmax(130px, auto); height: auto; gap: 12px; }
+  .conversation-panel { height: max(440px, 70dvh); }
+  .conversation-cards { max-height: 240px; padding-right: 5px; }
+  .message-composer { gap: 12px; padding: 15px; }
+  .message-row p { width: calc(84% - 40px); }
+  .message-row.is-provider p { width: 84%; }
+}
 
 .clients-content { display: grid; grid-template-columns: 400px 533px minmax(0, 595px); gap: 10px; width: 100%; height: 835px; margin-top: 10px; overflow: hidden; }
 .clients-list-panel, .client-profile-card, .client-orders-card { height: 835px; border: 1px solid #e5e7eb; border-radius: 15px; background: #fff; box-shadow: 0 4px 14px rgba(0,0,0,.04); }
@@ -1037,7 +1054,7 @@ img { display: block; }
 
 /* Kalendarz tygodniowy — Figma 2841:2938. */
 .calendar-week-content { display: flex; flex-direction: column; width: 100%; height: 835px; margin-top: 10px; overflow: hidden; border: 0; border-radius: 15px; background: #fff; box-shadow: inset 0 0 0 1px #e5e8ec, 0 4px 14px rgba(0,0,0,.04); }
-.calendar-toolbar.is-week { flex: 0 0 60px; height: 60px; padding: 11.5px 15px; border: 0; border-radius: 0; }
+.calendar-toolbar.is-week { flex: 0 0 60px; height: 60px; padding: 7.5px 15px; border: 0; border-radius: 0; }
 .week-day-headings { display: grid; grid-template-columns: 64px repeat(7,minmax(0,1fr)); flex: 0 0 64px; height: 64px; }
 .week-time-corner { background: var(--soft); }
 .week-day-heading { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; padding: 8px 12px; overflow: hidden; border-top: 1px solid #e4ebf2; border-left: 1px solid #e4ebf2; background: var(--soft); }
@@ -1133,7 +1150,7 @@ a.multi-order-button { text-decoration: none; }
 
 /* Kalendarz dzienny — Figma 2878:4207. */
 .calendar-day-content { width: 100%; height: 835px; margin-top: 10px; overflow: hidden; border-radius: 15px; background: #fff; box-shadow: inset 0 0 0 1px #e5e7eb, 0 4px 14px rgba(0,0,0,.04); }
-.calendar-toolbar.is-day { height: 60px; padding: 11.5px 15px; border: 0; border-radius: 0; }
+.calendar-toolbar.is-day { height: 60px; padding: 7.5px 15px; border: 0; border-radius: 0; }
 .day-time-grid { position: relative; height: 775px; overflow: hidden; border: 0; border-radius: 0 0 15px 15px; background: #fff; box-shadow: inset 0 1px 0 #e5e7eb; }
 .day-time-lines { position: absolute; inset: 0; pointer-events: none; }
 .day-time-lines i { position: absolute; left: 72px; right: 0; height: .5px; background: #f0f3f6; }
@@ -1977,13 +1994,6 @@ a.multi-order-button { text-decoration: none; }
 .employee-workday-name { display: flex; align-items: center; gap: 10px; font-size: 14px; line-height: 12px; }
 .employee-workday .settings-toggle { flex-shrink: 0; }
 .employee-work-times { display: flex; align-items: center; gap: 10px; }
-.employee-time-field { display: flex; align-items: center; gap: 10px; width: 99px; height: 33px; padding: 8px 15px; border: 1px solid #ced4da; border-radius: 10px; background: #f9fafb; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
-.employee-time-field input { appearance: none; min-width: 0; width: 100%; padding: 0; border: 0; outline: 0; color: inherit; background: transparent; font: inherit; font-size: 14px; line-height: 17px; }
-.employee-time-field input::-webkit-calendar-picker-indicator { display: none; }
-.employee-time-field input::-webkit-date-and-time-value { text-align: left; }
-.employee-time-field input::-webkit-datetime-edit, .employee-time-field input::-webkit-datetime-edit-fields-wrapper { padding: 0; }
-.employee-time-field:focus-within { outline: 2px solid var(--blue); outline-offset: 2px; }
-.employee-time-field input:focus-visible { outline: 0; }
 .employee-time-separator { flex: 0 0 16px; height: 2px; border-radius: 8px; background: #ced4da; }
 .employee-workday-total { display: flex; justify-content: flex-end; }
 .employee-workday-total > span { display: grid; place-items: center; min-width: 33px; height: 33px; padding: 0 4px; border-radius: 8px; background: #f9fafb; box-shadow: 0 1px 3px rgba(0,0,0,.06); font-size: 14px; }
@@ -2263,7 +2273,7 @@ a.multi-order-button { text-decoration: none; }
 .single-order-control input::placeholder { color: #2e3b4c; opacity: 1; }
 .single-order-control input[type="number"] { appearance: textfield; -moz-appearance: textfield; }
 .single-order-control input::-webkit-inner-spin-button, .single-order-control input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-.single-order-control select, .single-order-date input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.single-order-control select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .single-order-select-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .single-order-client { flex: 1; padding: 7px 15px 7px 7px; }
 .single-order-client-icon { display: flex; width: 43px; height: 43px; flex: 0 0 43px; align-items: center; justify-content: center; border-radius: 10px; background: #f4f6f9; }
@@ -2275,10 +2285,6 @@ a.multi-order-button { text-decoration: none; }
 .single-order-datetime { display: flex; align-items: center; justify-content: space-between; gap: 15px; }
 .single-order-date { flex: 0 0 205px; justify-content: center; gap: 15px; padding: 20px 10px; white-space: nowrap; }
 .single-order-time-range { display: flex; min-width: 0; align-items: stretch; justify-content: flex-end; gap: 5px; }
-.single-order-time { gap: 15px; justify-content: center; padding: 20px 15px; width: 116px; }
-.single-order-time input { width: 45px; overflow: visible; }
-.single-order-time input::-webkit-calendar-picker-indicator { display: none; }
-.single-order-time input::-webkit-datetime-edit { padding: 0; }
 .single-order-duration { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 56px; padding: 6px 5px; color: #7c8691; font-size: 12px; white-space: nowrap; }
 .single-order-address { justify-content: flex-start; gap: 10px; }
 .single-order-address img { object-fit: cover; }
@@ -2330,7 +2336,7 @@ a.multi-order-button { text-decoration: none; }
   .single-order-datetime { flex-wrap: wrap; justify-content: flex-start; gap: 10px; }
   .single-order-date { flex: 1 0 100%; }
   .single-order-time-range { width: 100%; justify-content: space-between; }
-  .single-order-time { flex: 1; width: auto; }
+  .single-order-time-range .single-order-hour-picker { flex: 1; min-width: 0; }
   .single-order-staff-heading { flex-wrap: wrap; }
   .single-order-modal .single-order-tabs button { gap: 6px; font-size: 12px; white-space: nowrap; }
 }
@@ -2470,10 +2476,6 @@ a.multi-order-button { text-decoration: none; }
 .single-order-modal .single-step-link { display: flex; align-items: center; align-self: flex-start; justify-content: center; gap: 5px; padding: 0; border: 0; background: transparent; color: #0079de; font: inherit; font-size: 14px; line-height: 20px; }
 .single-step-rotated { display: flex; width: 19.799px; height: 19.799px; flex-shrink: 0; align-items: center; justify-content: center; }
 .single-step-rotated img { flex-shrink: 0; transform: rotate(45deg); }
-.single-extras-picker { width: 100%; padding: 5px 15px; border: 1px solid #e5e7eb; border-radius: 15px; }
-.single-extras-picker > label { display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 10px 0; }
-.single-extras-picker small { display: block; margin-top: 5px; color: #7c8691; }
-.single-extras-picker input { width: 65px; padding: 10px; border: 1px solid #e5e7eb; border-radius: 10px; font: inherit; }
 .single-selected-extras { display: flex; width: 100%; flex-direction: column; gap: 10px; }
 .single-selected-extras > div { display: flex; align-items: center; gap: 10px; padding: 10px 15px; border: 1px solid #e5e7eb; border-radius: 10px; }
 .single-selected-extras span { flex: 1; overflow-wrap: anywhere; }
@@ -2508,7 +2510,20 @@ a.multi-order-button { text-decoration: none; }
   .single-summary-discount { flex-wrap: wrap; gap: 12px; }
   .single-discount-copy { flex-basis: 100%; }
   .single-discount-amount { width: auto; flex: 1; }
-  .single-extras-picker { padding: 5px 10px; }
-  .single-extras-picker > label { font-size: 13px; }
   .single-order-modal .single-order-actions button { padding: 0 10px; font-size: 12px; line-height: 18px; }
 }
+
+.clients-figma .client-chat-action { width: 41px; height: 41px; flex-basis: 41px; border: 0; border-radius: 15px; background: linear-gradient(#eff2f5,#e6edf3); box-shadow: none; }
+.clients-figma .client-chat-action img { width: 22px; height: 22px; }
+.client-chat-popup { position: fixed; z-index: 20; right: 20px; bottom: 18px; width: min(380px, calc(100vw - 24px)); height: min(480px, calc(100dvh - 36px)); box-shadow: 0 6px 24px #17233330; border-radius: 20px; }
+.client-chat-popup.is-expanded { width: min(900px, calc(100vw - 40px)); height: min(820px, calc(100dvh - 36px)); }
+.client-chat-popup .conversation-panel { height: 100%; }
+.client-chat-popup .conversation-header { padding: 9px; }
+.client-chat-popup .conversation-header img { width: 30px; height: 30px; flex-basis: 30px; }
+.client-chat-controls { display: flex; margin-left: auto; gap: 8px; }
+.client-chat-controls button { width: 30px; padding: 0; border: 0; background: transparent; color: var(--ink); font-size: 24px; }
+.client-chat-popup .messages-list { padding: 7px 10px 0; }
+.client-chat-popup .message-row.is-provider p { width: 82%; }
+.client-chat-popup .message-row.is-client p { width: calc(82% - 40px); }
+.client-chat-popup .message-composer { padding: 10px 14px; gap: 14px; }
+.client-chat-popup .message-input input { min-width: 0; width: 100%; border: 0; background: transparent; color: inherit; }

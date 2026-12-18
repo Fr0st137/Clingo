@@ -1,9 +1,11 @@
 import { parseDay, shiftDate, weekDates, warsawToday } from "./provider-schedule";
+import { warsawDate } from "../../api/src/dashboard/booking-time";
 export type Job = { customerPhotos?: import("../../api/src/dashboard/booking-photo.types").BookingPhotoRef[]; id: string; clientId: string; offerId: string; employeeId: string | null; date: string; startMinute: number; durationMinutes: number; priceMinor: number; notes: string; status: "scheduled" | "completed" | "cancelled"; revision: number; clientName: string; clientPhone: string; clientEmail: string; address: string; serviceTitle: string; employeeName: string; multiOrderId?: string | null; sessionIndex?: number | null; sessionCount?: number | null;
   source?: "booking"; bookingId?: string; startsAt?: string; endsAt?: string;
   summary?: { duration: string; total: string; lines: Array<{ id: string; label: string; value: string }> } | null;
   addOns?: Array<{ id: string; label: string; quantity: number }>;
   invoice?: { companyName: string; taxId: string; address: string } | null;
+  orderDetails?: import("../../api/src/provider/manual-order-details.types").ManualOrderDetails;
   frequencyLabel?: string | null;
   accessMethod?: import("../../api/src/dashboard/booking-access").AccessMethod;
   estimatedWorkers?: number;
@@ -27,6 +29,22 @@ export function orderActionNotes(notes: string, action: "cancelled" | "reschedul
   return next;
 }
 export const timeLabel = (minute: number) => `${String(Math.floor(minute / 60)).padStart(2,"0")}:${String(minute % 60).padStart(2,"0")}`;
+export function jobDetailsHref(job: Pick<Job, "id" | "source" | "bookingId">) {
+  if (job.source !== "booking") return `/orders/${encodeURIComponent(job.id)}/edit`;
+  const params = new URLSearchParams({ edit: job.id });
+  if (job.bookingId) params.set("booking", job.bookingId);
+  return `/orders?${params}`;
+}
+export function nextScheduledJob(jobs: Job[], now = new Date()): Job | undefined {
+  return jobs.flatMap(job => {
+    if (job.status !== "scheduled" || job.releasedByCompletion) return [];
+    try {
+      const start = job.startsAt ? Date.parse(job.startsAt) : +warsawDate(job.date, timeLabel(job.startMinute));
+      const end = job.endsAt ? Date.parse(job.endsAt) : start + job.durationMinutes * 60000;
+      return Number.isFinite(start) && Number.isFinite(end) && end > start && end > +now ? [{ job, start }] : [];
+    } catch { return []; }
+  }).sort((a, b) => a.start - b.start || a.job.id.localeCompare(b.job.id))[0]?.job;
+}
 export const jobDraft = (job?: Job, date = warsawToday()): JobDraft => job ? { clientId: job.clientId, offerId: job.offerId, employeeId: job.employeeId ?? "", date: job.date, time: timeLabel(job.startMinute), duration: String(job.durationMinutes), price: (job.priceMinor / 100).toFixed(2).replace(".",","), notes: job.notes, status: job.status } : { clientId: "", offerId: "", employeeId: "", date, time: "09:00", duration: "60", price: "", notes: "", status: "scheduled" };
 export type CalendarView = "month" | "week" | "day";
 export function calendarDates(date: string, view: CalendarView) {

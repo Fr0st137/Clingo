@@ -62,6 +62,17 @@ test('offer configuration validates rates, continuous area tiers, toggles and ad
     {...defaultOfferConfiguration(),unknown:true}
   ]) assert.throws(()=>offerInput({...draft(),configuration}),status(400));
 });
+
+test('free addons accept exact zero in both API and form parsing while basic prices remain positive', () => {
+  const configuration = { ...defaultOfferConfiguration(), addOns: [{ id: 'free', title: 'Bezpłatny dodatek', priceMinor: 0, billingUnit: 'piece' }] };
+  assert.equal(offerInput({ ...draft(), configuration }).configuration.addOns[0].priceMinor, 0);
+  for (const value of ['0', '0,00', '0.00', ' 0,0 ', '00']) assert.equal(frontend.exports.nonNegativePriceMinor(value), 0);
+  for (const value of ['', '-1', '-0', '0.001', '1e3', 'NaN', '100000,01']) assert.equal(frontend.exports.nonNegativePriceMinor(value), null);
+  assert.equal(frontend.exports.nonNegativePriceMinor('0,01'), 1); assert.equal(frontend.exports.priceMinor('0'), null);
+  for (const priceMinor of [-1, 0.1, '0', null, false, 10000001]) assert.throws(() => offerInput({ ...draft(), configuration: { ...configuration, addOns: [{ ...configuration.addOns[0], priceMinor }] } }), status(400));
+  assert.throws(() => offerInput({ ...draft(), priceMinor: 0, configuration }), status(400));
+  assert.throws(() => offerInput({ ...draft(), configuration: { ...configuration, ratePerSquareMeterMinor: 0 } }), status(400));
+});
 test('offer actions require a session and management membership', async () => {
   for (const [token,role,code] of [[undefined,'owner',401],['none','owner',403],['a','employee',403],['a','unknown',403]]) {
     const { service }=setup(role);

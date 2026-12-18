@@ -21,7 +21,9 @@ export function OrderSessionTimeline({ order, canReschedule }: { order: OrderCar
             <img alt="" src="/figma-assets/schedule-timeline-dot.svg" width={16} height={16} className="absolute left-1/2 top-[20px] h-[36px] w-[16px] -translate-x-1/2 bg-white py-[10px]" />
           </span>
           <div className="col-start-2 sm:col-start-3"><ScheduleSessionCard saved title={title} duration={duration} workers={`${session.workers} ${session.workers === 1 ? "pracownik" : "pracowników"}`} start={bookingTime(session.startsAt)} end={bookingTime(session.endsAt)}
-            actions={canReschedule && Date.parse(session.startsAt) > now ? <Link aria-label={`Przełóż sesję ${index + 1}`} href={`/zamowienia/przeloz?id=${encodeURIComponent(order.id!)}&session=${session.originalIndex}`} className="shrink-0 rounded-full border border-[#e5e7eb] bg-[#f4f6f9] px-[20px] py-[12px] text-[14px] leading-[17px] text-[#2e3b4c] hover:bg-[#e6edf3]">Przełóż sesję</Link> : undefined} />
+            actions={<>
+              {order.id && <Link href={`/chat?order=${encodeURIComponent(order.id)}&visit=${encodeURIComponent(session.id ?? String(session.originalIndex+1))}`} aria-label={`Otwórz czat dla sesji ${index+1}`} className="shrink-0 rounded-full bg-[#f4f6f9] p-[12px] hover:bg-[#e6edf3]"><img alt="" src="/figma-assets/order-detail-chat.svg" width={21} height={21} /></Link>}
+              {canReschedule && Date.parse(session.startsAt) > now ? <Link aria-label={`Przełóż sesję ${index + 1}`} href={`/zamowienia/przeloz?id=${encodeURIComponent(order.id!)}&session=${session.originalIndex}`} className="shrink-0 rounded-full border border-[#e5e7eb] bg-[#f4f6f9] px-[20px] py-[12px] text-[14px] leading-[17px] text-[#2e3b4c] hover:bg-[#e6edf3]">Przełóż sesję</Link> : null}</>} />
             {session.releasedByCompletion&&<p className="mb-0 mt-[10px] text-[13px] text-[#7c8691]">Termin zwolniony po zakończeniu projektu — sesja nie będzie realizowana.</p>}
           </div>
         </li>;

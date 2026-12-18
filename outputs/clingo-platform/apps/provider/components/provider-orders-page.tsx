@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ProviderShell } from "./provider-shell";
 import { ProviderJobEditor } from "./provider-job-editor";
@@ -25,7 +26,8 @@ function OrderCard({ job, onEdit }: { job: Job; onEdit: () => void }) {
   </button>;
 }
 
-function OrdersContent() {
+function OrdersContent({ bookingId = "", editId = "" }: { bookingId?: string; editId?: string }) {
+  const router = useRouter();
   const resource = useSettingsResource<Job[]>("jobs");
   const [month, setMonth] = useState(warsawToday);
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
@@ -34,17 +36,17 @@ function OrdersContent() {
   const [editor, setEditor] = useState<{ job?: Job; date: string } | null>(null);
   const [message, setMessage] = useState("");
   const jobs = resource.data ?? [];
-  const openedBooking = useRef(false);
+  const openedBooking = useRef("");
   useEffect(() => {
-    if (!resource.data || openedBooking.current) return;
-    const params = new URLSearchParams(window.location.search);
-    const id = params.get("booking"), editId = params.get("edit");
-    if (!id && !editId) return;
-    openedBooking.current = true;
-    const job = resource.data.find(job => editId ? job.id === editId : job.bookingId === id);
-    if (job) { setMonth(job.date); setEditor({ job, date: job.date }); }
+    const key = bookingId || editId ? JSON.stringify([bookingId, editId]) : "";
+    if (!key) { openedBooking.current = ""; return; }
+    if (!resource.data || openedBooking.current === key) return;
+    openedBooking.current = key;
+    const job = resource.data.find(job => editId ? job.id === editId && (!bookingId || job.bookingId === bookingId) : job.bookingId === bookingId);
+    if (job) { setMessage(""); setSelectedDay(null); setMonth(job.date); setEditor({ job, date: job.date }); }
     else setMessage("Nie znaleziono rezerwacji w Twojej działalności.");
-  }, [resource.data]);
+  }, [resource.data, bookingId, editId]);
+  function closeEditor() { setEditor(null); if (bookingId || editId) router.replace("/orders", { scroll: false }); }
   const services = [...new Set(jobs.map(job => job.serviceTitle))].sort((a, b) => a.localeCompare(b, "pl"));
   const monthJobs = jobs.filter(job => job.date.slice(0, 7) === month.slice(0, 7));
   const visibleJobs = monthJobs.filter(job => (status === "all" || job.status === status) && (!service || job.serviceTitle === service) && (!selectedDay || job.date === selectedDay));
@@ -73,8 +75,8 @@ function OrdersContent() {
         {!resource.loading && !resource.error && <>{message && <p role="status" className="provider-feedback">{message}</p>}{selectedDay && <button type="button" className="orders-figma-clear" onClick={() => setSelectedDay(null)}>Pokaż cały miesiąc ×</button>}{days.map(day => <section className="orders-figma-day" key={day} aria-label={`${dayName(day)}, ${day}`}><div className="orders-figma-date"><span>{dayName(day)}</span><strong>{Number(day.slice(8))}</strong></div><div className="orders-figma-cards">{visibleJobs.filter(job => job.date === day).sort((a, b) => a.startMinute - b.startMinute || a.id.localeCompare(b.id)).map(job => <OrderCard job={job} onEdit={() => setEditor({ job, date: job.date })} key={job.id} />)}</div></section>)}{!days.length && <div className="provider-state">Brak zleceń w wybranym okresie. Możesz wybrać inny miesiąc lub dodać zlecenie.</div>}</>}
       </div>
     </div>
-    {editor && <ProviderJobEditor job={editor.job} date={editor.date} onClose={() => setEditor(null)} onReloaded={merge} onSaved={job => { merge(job); setEditor(null); setMonth(job.date); setSelectedDay(null); setStatus("all"); setService(""); setMessage("Zlecenie zostało zapisane."); }} />}
+    {editor && <ProviderJobEditor key={editor.job?.id ?? "new"} job={editor.job} date={editor.date} onClose={closeEditor} onReloaded={merge} onSaved={job => { merge(job); closeEditor(); setMonth(job.date); setSelectedDay(null); setStatus("all"); setService(""); setMessage("Zlecenie zostało zapisane."); }} />}
   </section>;
 }
 
-export function ProviderOrdersPage() { return <ProviderShell active="Zlecenia" live><OrdersContent /></ProviderShell>; }
+export function ProviderOrdersPage(props: { bookingId?: string; editId?: string } = {}) { return <ProviderShell active="Zlecenia" live><OrdersContent {...props} /></ProviderShell>; }

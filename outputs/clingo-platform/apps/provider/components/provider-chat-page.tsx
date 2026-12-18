@@ -1,86 +1,144 @@
+"use client";
+
+import { useEffect, useState, type ReactNode } from "react";
+import { useMessaging } from "../../../shared/use-messaging";
 import { ProviderShell } from "./provider-shell";
 
 const chatAsset = (name: string) => `/figma-assets/chat/${name}`;
+const minuteFormat = new Intl.NumberFormat("pl-PL", { style: "unit", unit: "minute" });
+const hourFormat = new Intl.NumberFormat("pl-PL", { style: "unit", unit: "hour" });
+const dayFormat = new Intl.NumberFormat("pl-PL", { style: "unit", unit: "day", unitDisplay: "long" });
+const dateFormat = new Intl.DateTimeFormat("pl-PL", { dateStyle: "short" });
 
-const conversations = [
-  { name: "Anita Kowalska", preview: "Dzień dobry, chciałbym popro...", time: "2 godz." },
-  { name: "Kajetan Mrówczyński", preview: "Ty: Dziękuję.", time: "6 godz." },
-  { name: "Elżbieta Antkowiak", preview: "Do zobaczenia, pokaże Pani n...", time: "1 dzień" },
-  { name: "Jolanta Bartusiak", preview: "Pod antresolą", time: "1 dzień", avatar: "client-avatar-jolanta.png" },
-  { name: "Aleksander Twarościak", preview: "Ty: Nie ma żadnego problemu", time: "2 dni" },
-  { name: "Magdalena wójcik", preview: "Pozdrawiam", time: "3 dni" },
-  { name: "Michał Trybulec", preview: "Dzień dobry, chciałbym poprosić", time: "3 dni" },
-  { name: "Maryla Kacprowska", preview: "Ty: Zatem do zobaczenia", time: "4 dzień" },
-  { name: "Elżbieta Karaś", preview: "Nie ma żadnego problemu, pozdr...", time: "4 dni" },
-  { name: "Radosław Myszor", preview: "Ty: Dziękuję.", time: "4 dzień" }
-] as const;
+type Chat = ReturnType<typeof useMessaging>;
 
-const messages = [
-  { side: "client", text: "Dzień dobry. Nie będę mogła być na miejscu, więc klucze mogę zostawić w skrzynce na listy, kod to 5284." },
-  { side: "provider", text: "Dzień dobry Panie Michale 🙂\nDziękuję za złożenie zamówienia. Chciałabym dopytać o kwestię przekazania kluczy do mieszkania. Czy będzie Pani obecna w dniu sprzątania, czy klucze będą pozostawione w umówionym miejscu?" },
-  { side: "client", text: "Dzień dobry. Nie będę mogła być na miejscu, więc klucze mogę zostawić w skrzynce na listy, kod to 5284." },
-  { side: "provider", text: "Dziękuję za informację. Po zakończeniu sprzątania mogę odłożyć klucze w to samo miejsce, zamykając skrzynkę. Czy tak będzie w porządku?" },
-  { side: "client", text: "Tak, jak najbardziej. Proszę tylko pamiętać, żeby dobrze przekręcić zamek, czasami się zacina." },
-  { side: "provider", text: "Jasne, dziękuję za wskazówkę 😊\nSprzątanie wykonam zgodnie z zamówieniem w czwartek o 16:00. Po zakończeniu wyślę krótką wiadomość potwierdzającą odbiór kluczy." },
-  { side: "client", text: "Świetnie, bardzo dziękuję za kontakt i do usłyszenia po sprzątaniu!" },
-  { side: "client", text: "Tak, jak najbardziej. Proszę tylko pamiętać, żeby dobrze przekręcić zamek, czasami się zacina." },
-  { side: "client", text: "Dzień dobry. Nie będę mogła być na miejscu, więc klucze mogę zostawić w skrzynce na listy, kod to 5284." },
-  { side: "provider", text: "Jasne, dziękuję za wskazówkę 😊\nSprzątanie wykonam zgodnie z zamówieniem w czwartek o 16:00. Po zakończeniu wyślę krótką wiadomość potwierdzającą odbiór kluczy." }
-] as const;
+function messageTime(timestamp: string) {
+  const date = new Date(timestamp);
+  const minutes = Math.max(0, Math.floor((Date.now() - date.getTime()) / 60000));
+  if (minutes < 1) return "przed chwilą";
+  if (minutes < 60) return minuteFormat.format(minutes);
+  if (minutes < 1440) return hourFormat.format(Math.floor(minutes / 60));
+  if (minutes < 10080) return dayFormat.format(Math.floor(minutes / 1440));
+  return dateFormat.format(date);
+}
 
-function ConversationPanel() {
+function ConversationPanel({ chat, name, controls }: { chat: Chat; name?: string; controls?: ReactNode }) {
+  const selected = chat.threads.find(thread => thread.id === chat.id);
+  const [unassignedDraft, setUnassignedDraft] = useState("");
+  const draft = chat.id ? chat.draft : unassignedDraft;
+  useEffect(() => {
+    if (chat.id && unassignedDraft) {
+      chat.setDraft(unassignedDraft);
+      setUnassignedDraft("");
+    }
+  }, [chat.id, chat.setDraft, unassignedDraft]);
+
   return (
-    <section className="conversation-panel" aria-label="Rozmowa z Anitą Kowalską">
+    <section className="conversation-panel" aria-label="Rozmowa">
       <header className="conversation-header">
         <img src={chatAsset("client-avatar.png")} alt="" />
-        <strong>Anita Kowalska</strong>
+        <strong>{name || selected?.name || "Czat"}</strong>
+        {controls}
       </header>
-      <div className="messages-viewport">
-        <div className="messages-list">
-          {messages.map((message, index) => (
-            <div className={`message-row is-${message.side}`} key={index}>
-              {message.side === "client" ? <img src={chatAsset("client-avatar.png")} alt="" /> : null}
-              <p>{message.text}</p>
-            </div>
-          ))}
+      <div className="messages-list" ref={chat.viewport} onScroll={chat.scroll} aria-label="Historia wiadomości">
+        {chat.error && <p className="chat-state" role="alert">{chat.error}</p>}
+        {!name && !chat.listLoading && !chat.id && (
+          <p className="chat-state">Do wysłania wiadomości potrzebujesz odbiorcy z kontem Clingo. <a href="/clients">Otwórz kartotekę klientów</a> i wybierz ikonę czatu przy kliencie.</p>
+        )}
+        {!chat.error && (chat.listLoading || chat.historyLoading) && <p className="chat-state" role="status">Wczytywanie rozmowy…</p>}
+        {!chat.error && !chat.listLoading && !chat.historyLoading && (chat.id || chat.threads.length > 0) && chat.messages.length === 0 && (
+          <p className="chat-state">{chat.id ? "Napisz pierwszą wiadomość." : "Wybierz rozmowę z listy klientów."}</p>
+        )}
+        {chat.messages.map(message => (
+          <div className={`message-row is-${message.mine ? "provider" : "client"}`} key={message.seq} data-message-seq={message.seq}>
+            {!message.mine && <img src={chatAsset("client-avatar.png")} alt="" />}
+            <p>{message.body}</p>
+          </div>
+        ))}
+      </div>
+      <form className="message-composer" onSubmit={event => {
+        event.preventDefault();
+        void chat.send();
+      }}>
+        <button type="button" className="composer-icon" disabled aria-label="Dodaj obraz" title="Załączniki są niedostępne">
+          <img src={chatAsset("add-image.svg")} alt="" />
+        </button>
+        <div className="message-input">
+          <input
+            aria-label="Wiadomość"
+            placeholder="Aa"
+            maxLength={4000}
+            disabled={chat.busy}
+            value={draft}
+            onChange={event => chat.id ? chat.setDraft(event.target.value) : setUnassignedDraft(event.target.value)}
+          />
+          <button type="button" className="composer-icon" disabled aria-label="Emoji" title="Emoji możesz wpisać z klawiatury">
+            <img src={chatAsset("smile.svg")} alt="" />
+          </button>
         </div>
-        <div className="chat-scrollbar" aria-hidden="true"><i /></div>
-      </div>
-      <div className="message-composer">
-        <img src={chatAsset("add-image.svg")} alt="Dodaj obraz" />
-        <div className="message-input"><span>Aa</span><img src={chatAsset("smile.svg")} alt="Emoji" /></div>
-        <img src={chatAsset("send.svg")} alt="Wyślij" />
-      </div>
+        <button type="submit" className="composer-icon" aria-label="Wyślij" disabled={!chat.id || !chat.draft.trim() || chat.busy}>
+          <img src={chatAsset("send.svg")} alt="" />
+        </button>
+      </form>
     </section>
   );
 }
 
-function ConversationList() {
+function ConversationList({ chat }: { chat: Chat }) {
+  const [search, setSearch] = useState("");
+  const query = search.trim().toLocaleLowerCase("pl-PL");
+  const conversations = chat.threads.filter(thread => (thread.name ?? "").toLocaleLowerCase("pl-PL").includes(query));
+
   return (
     <aside className="conversation-list" aria-label="Lista rozmów">
-      <div className="conversation-search"><img src={chatAsset("search.svg")} alt="" /><span>Szukaj klientów</span></div>
-      <div className="conversation-list-body">
-        <div className="conversation-cards">
-          {conversations.map(conversation => (
-            <article className="conversation-card" key={conversation.name}>
-              <img src={chatAsset("avatar" in conversation ? conversation.avatar : "client-avatar.png")} alt="" />
-              <div>
-                <strong>{conversation.name}</strong>
-                <p>{conversation.preview} <b>·</b> {conversation.time}</p>
-              </div>
-            </article>
-          ))}
-        </div>
-        <div className="list-scrollbar" aria-hidden="true"><i /></div>
+      <label className="conversation-search">
+        <img src={chatAsset("search.svg")} alt="" />
+        <input type="search" aria-label="Szukaj klientów" placeholder="Szukaj klientów" value={search} onChange={event => setSearch(event.target.value)} />
+      </label>
+      <div className="conversation-cards">
+        {!chat.listLoading && conversations.length === 0 && (!chat.error || chat.threads.length > 0) && (
+          <p className="chat-state" role="status">{query ? "Brak wyników wyszukiwania." : "Brak rozmów z klientami."}</p>
+        )}
+        {conversations.map(conversation => (
+          <button type="button" className="conversation-card" key={conversation.id} aria-pressed={chat.id === conversation.id} onClick={() => chat.select(conversation.id)}>
+            <img src={chatAsset("client-avatar.png")} alt="" />
+            <span className="conversation-card-copy">
+              <strong>{conversation.name}{conversation.unread && <span className="conversation-unread" role="img" aria-label="Nieprzeczytane wiadomości" />}</strong>
+              <span className="conversation-preview">
+                {conversation.preview ? <>
+                  <span>{conversation.preview_mine ? "Ty: " : ""}{conversation.preview}</span>
+                  <time dateTime={conversation.updated_at}>· {messageTime(conversation.updated_at)}</time>
+                </> : "Brak wiadomości"}
+              </span>
+            </span>
+          </button>
+        ))}
       </div>
     </aside>
   );
 }
 
+export function ClientChatPopup({ contactPath, name, onClose }: { contactPath: string; name: string; onClose: () => void }) {
+  const chat = useMessaging("provider", contactPath);
+  const [expanded, setExpanded] = useState(false);
+  return <div className={`client-chat-popup${expanded ? " is-expanded" : ""}`} role="dialog" aria-label={`Rozmowa z klientem: ${name}`}>
+    <ConversationPanel chat={chat} name={name} controls={<div className="client-chat-controls">
+      <button type="button" aria-label={expanded ? "Zmniejsz rozmowę" : "Powiększ rozmowę"} aria-pressed={expanded} onClick={() => setExpanded(!expanded)}>⛶</button>
+      <button type="button" aria-label="Zamknij rozmowę" onClick={onClose}>×</button>
+    </div>} />
+  </div>;
+}
+
+function ProviderChatContent() {
+  const chat = useMessaging("provider");
+
+  return <div className="chat-content"><ConversationPanel chat={chat} /><ConversationList chat={chat} /></div>;
+}
+
 export function ProviderChatPage() {
   return (
-    <ProviderShell active="Chat" figmaNode="2173:2149">
-      <div className="chat-content"><ConversationPanel /><ConversationList /></div>
+    <ProviderShell active="Chat" figmaNode="2173:2149" live>
+      <ProviderChatContent />
     </ProviderShell>
   );
 }

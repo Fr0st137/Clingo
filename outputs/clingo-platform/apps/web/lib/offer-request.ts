@@ -51,7 +51,7 @@ export function offerRequestState(profile: Pick<ProviderProfileData, "metrics" |
 
 export function offerAddOnQuantities(profile: Pick<ProviderProfileData, "addOns">, value = "") {
   const result: Record<string, number> = {};
-  for (const [id, quantity] of parsedAddOnQuantities(value)) {
+  for (const [id, quantity] of parsedAddOnQuantities(value, profile.addOns ?? [])) {
     if (profile.addOns?.some(item => item.id === id)) result[id] = quantity;
   }
   return result;

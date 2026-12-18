@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 const routes: Record<string, string[]> = {
   me: ["GET"], account: ["POST"], employees: ["GET", "POST"], clients: ["GET", "POST"], absences: ["GET", "POST"],
-  services: ["GET", "POST"], jobs: ["GET", "POST"], "bookings/profiles": ["GET"], reviews: ["GET"], "multi-orders": ["GET", "POST"], "multi-orders/availability": ["POST"], "settings/location": ["GET", "PUT"],
+  services: ["GET", "POST"], jobs: ["GET", "POST"], "jobs/availability": ["POST"], "bookings/profiles": ["GET"], reviews: ["GET"], "multi-orders": ["GET", "POST"], "multi-orders/availability": ["POST"], "settings/location": ["GET", "PUT"],
   "settings/profile": ["GET", "PUT"], "settings/notifications": ["GET", "PUT"], "settings/password": ["POST"], "settings/export": ["GET"],
   "settings/staffing": ["GET", "PUT"],
   projects: ["GET"],

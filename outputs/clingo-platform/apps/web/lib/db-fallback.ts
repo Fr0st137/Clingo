@@ -305,11 +305,12 @@ export async function getBoardFromDb(): Promise<BoardPayload> {
     const [searchFields, filters, listings] = await Promise.all([
       client.query<BoardPayload["searchFields"][number]>('select id, label, value from board_search_fields order by "orderIndex" asc'),
       client.query<Record<string, unknown>>('select id, title, options from board_filters order by "orderIndex" asc'),
-      client.query<Record<string, unknown>>(`select b.*, p.service, p.metrics as "serviceMetrics", o.category as "serviceCategory", p.area_pricing, p.pricing, p.frequencies, p.booking_settings, p.tags, p."addOns" as "profileAddOns" from board_listings b inner join provider_profiles p on p.id = b.id left join provider_offers o on p.id = 'service-' || o.id::text and o.account_id = p.account_id where p.published = true and ${staffingEligibilitySql} order by b."orderIndex" asc`)
+      client.query<Record<string, unknown>>(`select b.*, p.account_id, p.service, p.metrics as "serviceMetrics", o.category as "serviceCategory", p.area_pricing, p.pricing, p.frequencies, p.booking_settings, p.tags, p."addOns" as "profileAddOns" from board_listings b inner join provider_profiles p on p.id = b.id left join provider_offers o on p.id = 'service-' || o.id::text and o.account_id = p.account_id where p.published = true and ${staffingEligibilitySql} order by b."orderIndex" asc`)
     ]);
 
     const ratings=ratingTotalsMap((await client.query<{id:string;count:string;sum:string;company:boolean}>(RATING_TOTALS_SQL,[listings.rows.map(row=>String(row.id))])).rows);
     return {
+      specialistCount: new Set(listings.rows.map(row => row.account_id ?? row.id)).size,
       filters: filters.rows.map((filter) => ({
         id: String(filter.id),
         options: asJson<string[]>(filter.options as string) ?? [],

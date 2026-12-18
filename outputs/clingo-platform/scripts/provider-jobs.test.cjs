@@ -97,3 +97,34 @@ test('calendar grouping covers complete Monday-first weeks, leap days and month/
  assert.deepEqual(dates.calendarDates('2024-02-29','day'),['2024-02-29']);const month=dates.calendarDates('2024-02-29','month');assert.equal(month.length,35);assert.equal(new Set(month).size,35);assert.equal(month[0],'2024-01-29');assert.equal(month.at(-1),'2024-03-03');assert.ok(month.includes('2024-02-29'));
  assert.equal(dates.shiftCalendar('2026-12-31','month',1),'2027-01-01');assert.equal(dates.shiftCalendar('2024-03-01','day',-1),'2024-02-29');assert.equal(dates.timeLabel(1440),'24:00');
 });
+
+test('standalone jobs can end at midnight but cannot cross it by one minute', () => {
+  const { draft } = setup();
+  for (const [startMinute, durationMinutes] of [[0, 1440], [1425, 15]]) {
+    const input = { ...draft(), startMinute, durationMinutes };
+    assert.equal(jobInput(input).durationMinutes, durationMinutes);
+    assert.throws(() => jobInput({ ...input, durationMinutes: durationMinutes + 1 }), status(400));
+  }
+});
+
+test('single-session availability and saving support a full crew despite unassigned manual work', async () => {
+  const { service, ids, employees, draft } = setup();
+  const secondId = require('node:crypto').randomUUID();
+  employees.set(secondId, { ...employees.get(ids.employeeA), id: secondId, name: 'Second employee' });
+  const { employeeId, ...order } = draft();
+  const interval = { offerId: order.offerId, date: order.date, startMinute: order.startMinute, endMinute: order.startMinute + order.durationMinutes };
+  await service.save('a', { ...order, employeeId: null });
+  const available = await service.availability('a', interval);
+  assert.deepEqual(new Set(available.available.map(row => row.id)), new Set([employeeId, secondId]));
+  await assert.rejects(() => service.save('a', { ...order, employeeIds: [employeeId, ids.employeeB] }), status(400));
+  assert.throws(() => jobInput({ ...order, employeeIds: [employeeId, employeeId] }), status(400));
+  const saved = await service.save('a', { ...order, employeeIds: [employeeId, secondId] });
+  assert.deepEqual(saved.employeeIds, [employeeId, secondId]);
+  assert.deepEqual((await service.get('a', saved.id)).employeeIds, saved.employeeIds);
+  assert.deepEqual((await service.availability('a', interval)).available, []);
+  await assert.rejects(() => service.save('a', { ...order, employeeId: secondId }), status(400));
+  const updated = await service.save('a', { ...order, employeeId, revision: saved.revision, notes: 'Updated' }, saved.id);
+  assert.deepEqual(updated.employeeIds, saved.employeeIds);
+  await service.save('a', { ...order, employeeIds: [employeeId], revision: updated.revision }, saved.id);
+  assert.deepEqual((await service.availability('a', interval)).available.map(row => row.id), [secondId]);
+});

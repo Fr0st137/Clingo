@@ -12,13 +12,6 @@ if errorlevel 1 (
   exit /b 1
 )
 
-netstat -ano | findstr /R /C:":3001 .*LISTENING" >nul
-if not errorlevel 1 (
-  echo Panel na porcie 3001 jest juz uruchomiony.
-  start "" "http://localhost:3001"
-  exit /b 0
-)
-
 where npm.cmd >nul 2>nul
 if errorlevel 1 (
   set "PATH=%ProgramFiles%\nodejs;%PATH%"
@@ -52,6 +45,13 @@ if errorlevel 1 (
   echo Backend nie potwierdzil gotowosci. Sprawdz komunikaty w oknie "Clingo API".
   pause
   exit /b 1
+)
+
+netstat -ano | findstr /R /C:":3001 .*LISTENING" >nul
+if not errorlevel 1 (
+  echo Panel na porcie 3001 jest juz uruchomiony.
+  start "" "http://localhost:3001"
+  exit /b 0
 )
 
 echo Uruchamiam panel wykonawcy na http://localhost:3001

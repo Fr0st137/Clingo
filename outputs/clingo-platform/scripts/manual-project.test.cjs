@@ -19,3 +19,8 @@ test('own project request bounds the plan and rejects ownership, money and role 
  assert.equal(manualProjectInput(body).notes,'Notatka\nDruga linia');
  for(const patch of [{accountId:id},{priceMinor:1},{status:'accepted'},{sessions:[{}]},{sessions:Array(187).fill({})},{offerRevision:0},{confirmUnderstaffing:'true'},{positions:[null]},{notes:'\u0000'},{discount:{mode:'percent',value:'0',total:1}}])assert.throws(()=>manualProjectInput({...body,...patch}),error=>error.getStatus()===400);
 });
+test('free half-hour project addons add actual work and preserve quantities without increasing the price',()=>{
+ const free={...config,addOns:[{id:'ironing',title:'Prasowanie',priceMinor:0,billingUnit:'halfHour'}]};
+ const quote=manualProjectPricing(free,{...input,quantities:{ironing:2},positions:[],discount:{mode:'percent',value:'0'}});
+ assert.equal(quote.total,30000);assert.equal(quote.extras[0].quantity,2);assert.equal(quote.extras[0].amount,0);assert.equal(quote.estimate.fixedWorkMinutes,120);assert.equal(quote.estimate.requiredWorkMinutes,480);
+});

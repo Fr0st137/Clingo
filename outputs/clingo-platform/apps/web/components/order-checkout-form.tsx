@@ -1,7 +1,8 @@
 "use client";
+import { TimePicker } from "../../../shared/time-picker";
 import { areaPricingOption } from "../../api/src/dashboard/area-pricing";
 
-import { CalendarDays, Clock3, MapPin } from "lucide-react";
+import { CalendarDays, MapPin } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -192,7 +193,7 @@ export function OrderCheckoutForm({
                 <p className="m-0 mt-1 text-[14px] font-semibold leading-5 text-[#2e3b4c]">{frequency?.label}</p>
               </section>
               <Field icon={CalendarDays} label="Data" name="date" onChange={setDate} type="date" value={date} />
-              <Field icon={Clock3} label="Godzina rozpoczęcia" name="time" onChange={setTime} type="time" value={time} />
+              <div className="grid gap-[8px]"><span className="text-[14px] text-[#2e3b4c]">Godzina rozpoczęcia</span><TimePicker label="Godzina rozpoczęcia" name="time" required onChange={setTime} value={time} /></div>
             </div>
           </section>
 

@@ -8,6 +8,18 @@
     "multer": "2.3.0"
   },
   "scripts": {
+    "test:homepage": "npm run build:api && node --test scripts/homepage-search.test.cjs scripts/catalogue-quote.test.cjs scripts/offer-request.test.cjs scripts/provider-search.test.cjs scripts/catalogue-search.test.cjs",
+    "verify:homepage-ui": "node scripts/verify-homepage-ui.cjs",
+    "test:free-addons": "npm run build:api && node --test scripts/provider-offers.test.cjs scripts/catalogue-quote.test.cjs scripts/manual-order-details.test.cjs scripts/manual-project.test.cjs scripts/provider-single-order.test.cjs",
+    "verify:free-addons": "npm run build:api && node scripts/verify-free-addons.cjs",
+    "verify:provider-analytics-team": "npm run build:api && node scripts/verify-provider-analytics-team.cjs",
+    "test:provider-booking-clients": "npm run build:api && node --test scripts/provider-booking-clients.test.cjs scripts/provider-clients.test.cjs scripts/booking.test.cjs scripts/booking-access.test.cjs scripts/booking-photos.test.cjs scripts/provider-jobs.test.cjs",
+    "verify:provider-booking-clients": "npm run build:api && node scripts/migrate-provider-booking-clients.cjs && node scripts/verify-provider-booking-clients.cjs",
+    "test:provider-calendar-logic": "npm run build:api && node --test scripts/provider-job-navigation.test.cjs scripts/provider-jobs.test.cjs scripts/provider-analytics.test.cjs scripts/provider-analytics-dashboard.test.cjs",
+    "verify:provider-calendar-logic": "npm run build:api && node scripts/verify-provider-calendar-logic.cjs",
+    "verify:publication-ui": "npm run build:api && node scripts/verify-publication-ui.cjs",
+    "test:manual-orders": "npm run build:api && node --test scripts/manual-order-details.test.cjs scripts/provider-single-order.test.cjs scripts/provider-jobs.test.cjs",
+    "verify:manual-orders": "npm run build:api && node scripts/migrate-manual-order-details.cjs && node scripts/verify-manual-order-details.cjs",
     "test:email-verification": "npm run build:api && node --test scripts/email-verification.test.cjs scripts/auth-proxy.test.cjs scripts/provider-proxy.test.cjs",
     "verify:email-verification": "npm run build:api && node scripts/migrate-email-verification.cjs && node scripts/verify-email-verification.cjs && node scripts/verify-account-web.cjs && node scripts/verify-booking.cjs",
     "test:booking-photos": "npm run build:api && node --test scripts/booking-photos.test.cjs scripts/booking-access.test.cjs scripts/booking.test.cjs scripts/area-pricing.test.cjs scripts/multi-session-planning.test.cjs scripts/provider-offers.test.cjs scripts/catalogue-quote.test.cjs scripts/staffing.test.cjs",
@@ -52,7 +64,7 @@
     "test:provider-team": "npm run build:api && node --test scripts/provider-team.test.cjs scripts/provider-proxy.test.cjs scripts/provider-settings.test.cjs scripts/provider-clients.test.cjs scripts/provider-offers.test.cjs scripts/provider-jobs.test.cjs scripts/provider-reviews.test.cjs scripts/provider-multi-orders.test.cjs scripts/review-bridge.test.cjs scripts/provider-review-images.test.cjs",
     "verify:provider-team": "npm run build:api && node scripts/verify-provider-team.cjs",
     "verify:provider-service-config": "node scripts/verify-provider-service-config.cjs",
-    "test:provider-analytics": "node --test scripts/provider-analytics.test.cjs scripts/provider-analytics-dashboard.test.cjs"
+    "test:provider-analytics": "node --test scripts/provider-analytics.test.cjs scripts/provider-analytics-dashboard.test.cjs scripts/provider-analytics-team.test.cjs"
   },
   "workspaces": [
     "apps/web",
